@@ -32,6 +32,10 @@ header('Content-Type: text/html; charset=utf-8');
 <link rel="preload" href="<?= e(asset('images/posters/' . $PAGE['preload'] . '.avif')) ?>" as="image" type="image/avif" media="(min-width: 641px)" fetchpriority="high">
 <link rel="preload" href="<?= e(asset('images/posters/' . $PAGE['preload'] . '-m.avif')) ?>" as="image" type="image/avif" media="(max-width: 640px)" fetchpriority="high">
 <?php endif; ?>
+<?php if (($PAGE['id'] ?? '') === 'home'): /* hero cloud layers are CSS backgrounds; fetch them alongside the stylesheet */ ?>
+<link rel="preload" href="assets/images/fx/cloud-low.webp" as="image" type="image/webp">
+<link rel="preload" href="assets/images/fx/cloud-bank.webp" as="image" type="image/webp">
+<?php endif; ?>
 <link rel="stylesheet" href="<?= e(asset('css/site.css')) ?>">
 <script src="<?= e(asset('js/head.js')) ?>"></script>
 <script type="application/ld+json"><?= json_encode([
