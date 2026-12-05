@@ -118,3 +118,28 @@ masters are and why there is no 1440 rendition yet.
 
 Upload everything except `dev/`, `docs/`, `media-masters/`, `.gitignore` and `inc/config.example.php`.
 Never upload or overwrite `inc/config.php`, `inc/secret.php` or `storage/` on the server.
+
+`dev/deploy/push.py` does this through a Hostinger file-manager session and deletes nothing. The
+session comes from the Hostinger connector operation `hosting_files_generate-upload-url` for the
+site; export its three values as `FB_BASE`, `FB_AUTH` and `FB_REST` (never commit them), then:
+
+```
+BASELINE=<last deployed commit> python3 dev/deploy/push.py . plan     # list what would go up
+BASELINE=<last deployed commit> python3 dev/deploy/push.py . upload
+BASELINE=<last deployed commit> python3 dev/deploy/push.py . verify   # sizes on the server vs the repo
+```
+
+Last deployed commit: `1c6d537` (round 2). The group card commit `73159c0` is not on the server yet.
+
+## Checks
+
+`dev/checks/` holds the Playwright scripts used after each round. They run against the local preview,
+or against any address given in `BASE`:
+
+```
+node dev/checks/flow.js       # navigation, forms and behaviour (19)
+node dev/checks/flow2.js      # project bar and company pages (29)
+node dev/checks/card.js       # the group card (43)
+node dev/checks/weight.js     # bytes transferred per screen size
+node dev/checks/cardshot.js 1440 900 out   # pictures of the card at steps of the scroll
+```
