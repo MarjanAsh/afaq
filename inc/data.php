@@ -51,6 +51,7 @@ return [
             'icon'     => 'compass',
             'cta'      => 'View Aria Seif Group',
             'icons'    => ['chart-line-up', 'magnifying-glass', 'armchair', 'blueprint', 'swatches', 'clipboard-text'],
+            'gallery'  => ['A modern facade with pale plaster, timber fins and a reflecting pool'],
             'contact'  => $contact,
         ],
         [
@@ -104,6 +105,7 @@ return [
             'icon'     => 'seal-check',
             'cta'      => 'View Luxury Houses',
             'icons'    => ['diamond', 'binoculars', 'lock-key', 'handshake', 'wrench', 'trend-up'],
+            'gallery'  => ['The terrace of a coastal estate at sunset, with a pool and the ocean beyond', 'A double-height entry foyer with a curved staircase'],
             'contact'  => $contact,
         ],
     ],

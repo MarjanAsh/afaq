@@ -22,3 +22,10 @@ invest	s1	invest-a	1.65
 invest	s2	invest-a	4.15
 invest	s3	invest-a	6.65
 invest	s4	invest-a	9.15
+design	s2	design-c	5.22
+design	s6	design-c	8.81
+design	g1	design-c	1.82
+invest	s5	invest-b	2.09
+invest	s6	invest-b	4.68
+invest	g1	invest-b	6.42
+invest	g2	invest-b	8.95
