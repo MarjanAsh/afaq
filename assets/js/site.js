@@ -1,0 +1,1112 @@
+/* Aria Seif single page. Vanilla JS, no dependencies. */
+(() => {
+  'use strict';
+
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const mqReduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const mqFine = matchMedia('(hover: hover) and (pointer: fine)');
+  const mqMobile = matchMedia('(max-width: 640px)');
+  const mqStack = matchMedia('(min-width: 1001px) and (min-height: 761px)');
+  // Phones held sideways (and very short windows): the hero and popovers switch to their compact forms.
+  const mqShort = matchMedia('(max-height: 500px) and (orientation: landscape)');
+  // Where a popover anchored to the bar would not fit, it opens as a bottom sheet instead.
+  const mqSheet = matchMedia('(max-width: 640px), (max-height: 500px) and (orientation: landscape)');
+  const reduce = () => mqReduce.matches;
+  const saveData = !!(navigator.connection && navigator.connection.saveData);
+  const DATA = JSON.parse(($('#site-data') || { textContent: '{}' }).textContent || '{}');
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const navH = () => ($('[data-nav]') ? $('[data-nav]').offsetHeight : 74);
+
+  /* Shared state (per tab) */
+  const store = (() => {
+    const KEY = 'ariaseif:v1';
+    let s = { planning: '', city: '', startLabel: '', budget: '', materials: {} };
+    try {
+      const raw = sessionStorage.getItem(KEY);
+      if (raw) s = Object.assign(s, JSON.parse(raw));
+    } catch (e) { /* storage unavailable */ }
+    const subs = new Set();
+    return {
+      get: () => s,
+      set(patch, source) {
+        s = Object.assign({}, s, patch);
+        try { sessionStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* ignore */ }
+        subs.forEach((f) => f(s, source));
+      },
+      on: (f) => subs.add(f),
+    };
+  })();
+
+  /* One rAF loop shared by everything that needs per-frame work */
+  const ticker = (() => {
+    const fns = new Set();
+    let raf = 0;
+    const loop = (t) => {
+      fns.forEach((f) => f(t));
+      raf = fns.size ? requestAnimationFrame(loop) : 0;
+    };
+    return {
+      add(f) { fns.add(f); if (!raf) raf = requestAnimationFrame(loop); },
+      remove(f) { fns.delete(f); },
+    };
+  })();
+
+  /* Elements outside an open overlay become inert */
+  function setInert(on, except) {
+    ['#main', '.footer', '[data-nav]'].forEach((sel) => {
+      const el = $(sel);
+      if (!el || (except && except.includes(sel))) return;
+      if (on) el.setAttribute('inert', ''); else el.removeAttribute('inert');
+    });
+  }
+
+  /* ---------------------------------------------------------------- cursor */
+  function initCursor() {
+    const el = $('.cursor');
+    if (!el) return;
+    let x = -100, y = -100, tx = -100, ty = -100, shown = false, on = false;
+    const hot = 'a, button, label, select, summary, [role="button"], .card-open, .thumb, .field';
+    const hide = () => { shown = false; el.classList.remove('is-on', 'is-down'); };
+    const tick = () => {
+      x += (tx - x) * 0.38; y += (ty - y) * 0.38;
+      el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+    };
+    // The custom cursor exists only while the primary pointer is a mouse. A touch screen, or a laptop
+    // switched into a device emulator, gets the native behaviour back immediately.
+    const enable = () => {
+      if (on || !mqFine.matches || reduce()) return;
+      on = true; document.documentElement.classList.add('has-cursor'); ticker.add(tick);
+    };
+    const disable = () => {
+      if (!on) return;
+      on = false; hide(); document.documentElement.classList.remove('has-cursor'); ticker.remove(tick);
+    };
+    addEventListener('pointermove', (e) => {
+      if (!on) return;
+      if (e.pointerType && e.pointerType !== 'mouse') { hide(); return; }
+      tx = e.clientX; ty = e.clientY;
+      if (!shown) { x = tx; y = ty; shown = true; el.classList.add('is-on'); }
+      const t = e.target instanceof Element ? e.target : null;
+      el.classList.toggle('is-text', !!(t && t.closest('input:not([type="checkbox"]):not([type="radio"]), textarea')));
+      el.classList.toggle('is-hover', !!(t && t.closest(hot)));
+    }, { passive: true });
+    addEventListener('pointerdown', (e) => {
+      if (!on) return;
+      if (e.pointerType !== 'mouse') { hide(); return; }
+      el.classList.add('is-down');
+    }, { passive: true });
+    addEventListener('pointerup', () => el.classList.remove('is-down'), { passive: true });
+    document.documentElement.addEventListener('pointerleave', hide);
+    mqFine.addEventListener('change', () => (mqFine.matches ? enable() : disable()));
+    mqReduce.addEventListener('change', () => (reduce() ? disable() : enable()));
+    enable();
+  }
+
+  /* ------------------------------------------------------------------- nav */
+  function initNav() {
+    const nav = $('[data-nav]');
+    if (!nav) return;
+    const sentinel = document.createElement('div');
+    sentinel.setAttribute('aria-hidden', 'true');
+    sentinel.style.cssText = 'position:absolute;left:0;top:30vh;width:1px;height:1px;pointer-events:none';
+    document.body.prepend(sentinel);
+    let past = false;
+    const apply = () => nav.classList.toggle('is-solid', past || document.body.classList.contains('is-detail'));
+    new IntersectionObserver(([en]) => { past = !en.isIntersecting && en.boundingClientRect.top < 0; apply(); }).observe(sentinel);
+    nav.applySolid = apply;
+
+    const drop = $('[data-drop]', nav);
+    if (drop) {
+      const btn = $('.nav-drop-btn', drop), panel = $('.nav-drop-panel', drop);
+      const close = () => { btn.setAttribute('aria-expanded', 'false'); panel.hidden = true; };
+      btn.addEventListener('click', () => {
+        const open = btn.getAttribute('aria-expanded') !== 'true';
+        btn.setAttribute('aria-expanded', String(open)); panel.hidden = !open;
+      });
+      panel.addEventListener('click', (e) => { if (e.target.closest('a')) close(); });
+      document.addEventListener('click', (e) => { if (!drop.contains(e.target)) close(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) { close(); btn.focus(); } });
+    }
+
+    // Menu overlay
+    const menu = $('[data-menu]'), openBtn = $('[data-menu-open]');
+    if (menu && openBtn) {
+      let lastFocus = null;
+      const open = () => {
+        lastFocus = document.activeElement;
+        menu.hidden = false;
+        document.body.classList.add('is-locked');
+        setInert(true);
+        openBtn.setAttribute('aria-expanded', 'true');
+        requestAnimationFrame(() => menu.classList.add('is-open'));
+        setTimeout(() => { const f = $('.menu-links a', menu); if (f) f.focus(); }, 60);
+      };
+      const close = (restore = true) => {
+        menu.classList.remove('is-open');
+        openBtn.setAttribute('aria-expanded', 'false');
+        setInert(false);
+        document.body.classList.remove('is-locked');
+        setTimeout(() => { menu.hidden = true; }, reduce() ? 0 : 450);
+        if (restore && lastFocus) lastFocus.focus({ preventScroll: true });
+      };
+      openBtn.addEventListener('click', open);
+      $('[data-menu-close]', menu).addEventListener('click', () => close());
+      $$('[data-menu-link]', menu).forEach((a) => a.addEventListener('click', () => close(false)));
+      menu.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') close();
+        if (e.key === 'Tab') trapTab(e, menu);
+      });
+    }
+  }
+
+  function trapTab(e, root) {
+    const items = $$('a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])', root).filter((el) => el.offsetParent !== null);
+    if (!items.length) return;
+    const first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+
+  /* ------------------------------------------------------------------ hero */
+  function initHero() {
+    const hero = $('[data-hero]');
+    if (!hero) return null;
+    const slides = $$('[data-slide]', hero);
+    const n = slides.length;
+    const slidesEl = $('[data-slides]', hero);
+    const thumbs = []; $$('[data-thumb]', hero).forEach((b) => { thumbs[+b.dataset.thumb] = b; });
+    const rail = $('[data-rail]', hero);
+    const ringIn = $('.ring-inner', hero), ringOut = $('.ring-outer', hero);
+    const connector = $('.connector', hero);
+    const caption = $('[data-caption]', hero);
+    const capTitle = $('[data-caption-title]', hero), capDesc = $('[data-caption-desc]', hero);
+    const mist = $('[data-mist]', hero);
+    const clouds = $('[data-clouds]', hero), cloudsTop = $('[data-clouds-top]', hero);
+    const intent = $('[data-intent]', hero);
+    const pauseBtn = $('[data-pause]', hero);
+    const companies = DATA.companies || [];
+
+    let active = 0, busy = false, timer = 0, kbStart = performance.now(), kbFrom = 1.04;
+    let visible = true, userPaused = false, holds = 0;
+    let px = 0, py = 0, tpx = 0, tpy = 0;
+
+    const videoOf = (i) => $('video', slides[i]);
+    const srcFor = (v) => (mqMobile.matches ? v.dataset.srcM : v.dataset.srcD);
+    const canVideo = () => !reduce() && !saveData;
+    slides.forEach((s) => {
+      const v = $('video', s);
+      v.addEventListener('playing', () => v.classList.add('is-playing'));
+    });
+    function loadVideo(i, auto) {
+      const v = videoOf(i);
+      if (!v || !canVideo()) return null;
+      if (!v.getAttribute('src')) { v.preload = auto ? 'auto' : 'metadata'; v.src = srcFor(v); }
+      return v;
+    }
+    function playVideo(i) {
+      const v = loadVideo(i, true);
+      if (!v) return;
+      const p = v.play();
+      if (p && p.catch) p.catch(() => {});
+    }
+    function pauseVideo(i) { const v = videoOf(i); if (v && !v.paused) v.pause(); }
+
+    /* Rail layout: thumbnails top to bottom are slides n-1 ... 0 */
+    function layout() {
+      const vw = document.documentElement.clientWidth || window.innerWidth, vh = hero.clientHeight;
+      const short = mqShort.matches, phone = !short && mqMobile.matches;
+      // The page gutter, resolved from the nav's own padding so the rail lines up with the menu button.
+      const navEl = $('[data-nav]');
+      const gutter = (navEl && parseFloat(getComputedStyle(navEl).paddingRight)) || 16;
+      let A, I, gap, cx, top0, minA, minI, ringA, ringB;
+      if (phone) {
+        // Phones: a slim rail flush with the right gutter, beside the title instead of under it.
+        A = clamp(vw * 0.18, 50, 72); I = clamp(vw * 0.112, 36, 44); gap = clamp(vw * 0.024, 7, 10);
+        cx = vw - gutter - A / 2;
+        top0 = navH() + 12;
+        minA = 48; minI = 34;
+        ringA = 12; ringB = 30;
+      } else if (short) {
+        // Landscape phones: sized by the height that is left.
+        A = clamp(vh * 0.21, 56, 88); I = clamp(vh * 0.12, 36, 50); gap = 6;
+        cx = Math.min(vw * 0.855, vw - gutter - A / 2);
+        top0 = navH() + 10;
+        minA = 50; minI = 34;
+        ringA = 2 * Math.min(vw * 0.05, 26); ringB = 2 * Math.min(vw * 0.108, 60);
+      } else {
+        A = clamp(Math.min(vw * 0.113, vh * 0.2), 96, 190);
+        I = clamp(Math.min(vw * 0.054, vh * 0.095), 46, 92);
+        gap = Math.max(8, vw * 0.009);
+        cx = vw * 0.855;
+        top0 = navH() + vh * 0.085;
+        minA = 64; minI = 34;
+        ringA = 2 * vw * 0.05; ringB = 2 * vw * 0.108;
+      }
+      const limit = (intent ? intent.offsetTop : vh * 0.7) - 18 - top0;
+      const total = A + (n - 1) * I + (n - 1) * gap;
+      if (total > limit && limit > 0) {
+        const f = limit / total;
+        A = Math.max(minA, A * f); I = Math.max(minI, I * f); gap = Math.max(5, gap * f);
+        if (phone) cx = vw - gutter - A / 2;
+      }
+      // The copy beside the rail stops short of it and of the outer ring (see .slide-sub on phones and in landscape).
+      hero.style.setProperty('--rail-x', Math.round(cx - A / 2) + 'px');
+      hero.style.setProperty('--ring-x', Math.round(cx - (A + ringB) / 2) + 'px');
+      let y = top0;
+      const rect = [];
+      for (let s = n - 1; s >= 0; s--) {
+        const size = s === active ? A : I;
+        rect[s] = { x: cx - size / 2, y, size };
+        y += size + gap;
+      }
+      rect.forEach((r, s) => {
+        const b = thumbs[s];
+        b.style.left = r.x + 'px'; b.style.top = r.y + 'px';
+        b.style.width = r.size + 'px'; b.style.height = r.size + 'px';
+      });
+      const a = rect[active];
+      const cy = a.y + a.size / 2;
+      [[ringIn, a.size + ringA], [ringOut, a.size + ringB]].forEach(([el, d]) => {
+        el.style.width = d + 'px'; el.style.height = d + 'px';
+        el.style.transform = `translate3d(${cx - d / 2}px, ${cy - d / 2}px, 0)`;
+      });
+      const cw = Math.max(40, vw * 0.047);
+      const cRight = a.x - vw * 0.008;
+      connector.style.width = cw + 'px';
+      connector.style.left = (cRight - cw) + 'px';
+      connector.style.top = (cy - 1.5) + 'px';
+      const capW = caption.offsetWidth || 340;
+      caption.style.left = (cRight - cw - 16 - capW) + 'px';
+      caption.style.top = (cy - caption.offsetHeight / 2) + 'px';
+    }
+
+    function setCaption(i) {
+      const c = companies[i] || {};
+      capTitle.textContent = c.name || '';
+      capDesc.textContent = c.caption || '';
+    }
+    function setThumbs(i) {
+      thumbs.forEach((b, s) => {
+        b.classList.toggle('is-active', s === i);
+        b.setAttribute('aria-pressed', String(s === i));
+      });
+    }
+
+    function autoplayOn() { return !userPaused && !reduce() && visible && holds === 0 && !document.hidden; }
+    function schedule() {
+      clearTimeout(timer);
+      if (autoplayOn()) timer = setTimeout(() => go((active + 1) % n), 5200);
+    }
+    function hold(on) { holds = Math.max(0, holds + (on ? 1 : -1)); schedule(); }
+
+    function currentScale() { return kbFrom + clamp((performance.now() - kbStart) / 1000, 0, 12) * 0.0035; }
+
+    function go(next) {
+      if (busy || next === active || next < 0 || next >= n) return;
+      busy = true;
+      clearTimeout(timer);
+      const from = slides[active], to = slides[next];
+      const fromMedia = $('[data-media]', from), toMedia = $('[data-media]', to);
+      const fromScale = currentScale();
+      const prev = active;
+      playVideo(next);
+      to.classList.add('is-in');
+      from.classList.remove('is-active'); from.classList.add('is-out');
+      to.removeAttribute('aria-hidden'); from.setAttribute('aria-hidden', 'true');
+      caption.classList.remove('is-on'); connector.classList.remove('is-on');
+      active = next;
+      setThumbs(next); layout();
+      const D = reduce() ? 0 : 1250;
+      const t0 = performance.now();
+      const mistW = mist.offsetWidth;
+      const frame = (now) => {
+        const t = D ? clamp((now - t0) / D, 0, 1) : 1;
+        const p = easeInOutCubic(t);
+        const b = p * 135, a = b - 35, m = (a + b) / 2;
+        const mask = `linear-gradient(to left, #000 ${a.toFixed(2)}%, rgba(0,0,0,.6) ${m.toFixed(2)}%, transparent ${b.toFixed(2)}%)`;
+        to.style.webkitMaskImage = mask; to.style.maskImage = mask;
+        toMedia.style.transform = `translate3d(${lerp(2, 0, p).toFixed(3)}%, 0, 0) scale(${lerp(1.12, 1.04, p).toFixed(4)})`;
+        fromMedia.style.transform = `translate3d(${lerp(0, -2, p).toFixed(3)}%, 0, 0) scale(${lerp(fromScale, Math.max(1.09, fromScale + 0.03), p).toFixed(4)})`;
+        const edge = window.innerWidth * (1 - m / 100);
+        mist.style.transform = `translate3d(${(edge - mistW / 2).toFixed(1)}px, 0, 0)`;
+        mist.style.opacity = (Math.sin(Math.PI * t) * 0.95).toFixed(3);
+        if (t < 1) requestAnimationFrame(frame);
+        else finish();
+      };
+      const finish = () => {
+        to.style.webkitMaskImage = ''; to.style.maskImage = '';
+        to.classList.remove('is-in'); to.classList.add('is-active');
+        from.classList.remove('is-out');
+        fromMedia.style.transform = '';
+        mist.style.opacity = '0';
+        pauseVideo(prev);
+        kbStart = performance.now(); kbFrom = 1.04;
+        busy = false;
+        preloadNext();
+        schedule();
+      };
+      requestAnimationFrame(frame);
+      setTimeout(() => {
+        setCaption(next);
+        layout();
+        connector.classList.add('is-on'); caption.classList.add('is-on');
+      }, D ? 650 : 0);
+    }
+
+    function preloadNext() { loadVideo((active + 1) % n, false); }
+
+    // Thumbnails
+    thumbs.forEach((b, s) => b.addEventListener('click', () => go(s)));
+
+    // Pause / play
+    pauseBtn.addEventListener('click', () => {
+      userPaused = !userPaused;
+      pauseBtn.setAttribute('aria-pressed', String(userPaused));
+      $('[data-pause-label]', pauseBtn).textContent = userPaused ? 'Play the slideshow' : 'Pause the slideshow';
+      if (userPaused) pauseVideo(active); else if (visible) playVideo(active);
+      schedule();
+    });
+    if (reduce()) { userPaused = true; pauseBtn.hidden = true; }
+
+    // Visibility
+    new IntersectionObserver(([en]) => {
+      visible = en.isIntersecting;
+      if (visible) { if (!userPaused) playVideo(active); ticker.add(perFrame); }
+      else { pauseVideo(active); ticker.remove(perFrame); }
+      schedule();
+    }, { threshold: 0.02 }).observe(hero);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) pauseVideo(active); else if (visible && !userPaused) playVideo(active);
+      schedule();
+    });
+
+    // Pointer parallax
+    hero.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      tpx = (e.clientX / window.innerWidth - 0.5) * 2;
+      tpy = (e.clientY / window.innerHeight - 0.5) * 2;
+    }, { passive: true });
+    hero.addEventListener('pointerleave', () => { tpx = 0; tpy = 0; });
+
+    // Scroll choreography + Ken Burns
+    let lastY = -1;
+    function perFrame(now) {
+      const sy = window.scrollY, vh = window.innerHeight;
+      if (sy !== lastY) {
+        lastY = sy;
+        if (!reduce()) {
+          slidesEl.style.transform = `translate3d(0, ${(sy * 0.42).toFixed(1)}px, 0)`;
+          clouds.style.transform = `translate3d(0, ${(-sy * 0.38).toFixed(1)}px, 0) scale(${(1 + 0.35 * sy / vh).toFixed(4)})`;
+          cloudsTop.style.opacity = clamp(sy / (0.45 * vh), 0, 1).toFixed(3);
+          cloudsTop.style.transform = `translate3d(0, ${(-sy * 0.3).toFixed(1)}px, 0) scaleY(-1)`;
+          rail.style.transform = `translate3d(0, ${(sy * 0.2).toFixed(1)}px, 0)`;
+          rail.style.opacity = clamp(1 - sy / (0.5 * vh), 0, 1).toFixed(3);
+        }
+      }
+      if (!busy && !reduce()) {
+        px += (tpx - px) * 0.05; py += (tpy - py) * 0.05;
+        const s = currentScale();
+        const m = $('[data-media]', slides[active]);
+        m.style.transform = `translate3d(${(px * 0.6).toFixed(3)}%, ${(py * 0.5).toFixed(3)}%, 0) scale(${s.toFixed(4)})`;
+      }
+    }
+
+    // Resize
+    let rz = 0;
+    const relayout = () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(layout); };
+    addEventListener('resize', relayout);
+    addEventListener('orientationchange', relayout);
+    mqShort.addEventListener('change', relayout);
+    mqMobile.addEventListener('change', () => {
+      slides.forEach((s, i) => { const v = videoOf(i); if (v.getAttribute('src')) { v.removeAttribute('src'); v.classList.remove('is-playing'); v.load(); } });
+      if (visible && !userPaused) playVideo(active);
+    });
+
+    // Intro
+    setCaption(0);
+    layout();
+    thumbs.forEach((b, s) => { b.style.transitionDelay = `0s, 0s, 0s, 0s, ${0.35 + (n - 1 - s) * 0.14}s`; });
+    const startIntro = () => {
+      hero.classList.add('is-intro');
+      setTimeout(() => {
+        thumbs.forEach((b) => { b.style.transitionDelay = ''; });
+        connector.classList.add('is-on'); caption.classList.add('is-on');
+      }, reduce() ? 0 : 900);
+      if (!userPaused) playVideo(0);
+      setTimeout(preloadNext, 1800);
+      schedule();
+    };
+    setTimeout(startIntro, reduce() ? 0 : 250);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+
+    return { hold, go };
+  }
+
+  /* ----------------------------------------------------------- intent bar */
+  function initIntent(heroApi) {
+    const bar = $('[data-intent]');
+    if (!bar) return;
+    const fields = {}; $$('[data-field]', bar).forEach((f) => { fields[f.dataset.field] = f; });
+    const pops = {}; $$('[data-pop]', bar).forEach((p) => { pops[p.dataset.pop] = p; });
+    const order = ['planning', 'city', 'start', 'budget'];
+    let openKey = '';
+    const planning = DATA.planning || {}, budgets = DATA.budget || {};
+
+    function raise(key) { order.forEach((k) => fields[k].classList.toggle('is-raised', k === key)); }
+
+    // Bottom sheets: on phones and in landscape the open popover moves to <body> (the bar's transform
+    // would otherwise trap a fixed element), gains a title row with a close button, and sits above a scrim.
+    let scrim = null;
+    Object.values(pops).forEach((p) => {
+      const head = document.createElement('div');
+      head.className = 'pop-head';
+      head.innerHTML = '<span class="pop-grip" aria-hidden="true"></span><p class="pop-title"></p><button class="pop-close" type="button" aria-label="Close"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>';
+      $('.pop-title', head).textContent = p.getAttribute('aria-label') || '';
+      $('.pop-close', head).addEventListener('click', () => close());
+      p.prepend(head);
+      p.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && openKey) { e.stopPropagation(); close(); }
+        if (e.key === 'Tab' && p.classList.contains('is-sheet')) trapTab(e, p);
+      });
+    });
+    function keyboardInset() {
+      const vv = window.visualViewport;
+      if (!vv) return;
+      const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      document.documentElement.style.setProperty('--kb', kb + 'px');
+    }
+    function sheetOn(p) {
+      if (!scrim) {
+        scrim = document.createElement('div');
+        scrim.className = 'sheet-scrim';
+        scrim.setAttribute('aria-hidden', 'true');
+        scrim.addEventListener('click', () => close());
+        document.body.appendChild(scrim);
+      }
+      document.body.appendChild(p);
+      p.classList.add('is-sheet');
+      p.setAttribute('aria-modal', 'true');
+      document.body.classList.add('is-sheet-open');
+      requestAnimationFrame(() => scrim.classList.add('is-on'));
+      if (window.visualViewport) { visualViewport.addEventListener('resize', keyboardInset); visualViewport.addEventListener('scroll', keyboardInset); keyboardInset(); }
+    }
+    function sheetOff(p, chaining) {
+      if (!p.classList.contains('is-sheet')) return;
+      p.classList.remove('is-sheet');
+      p.removeAttribute('aria-modal');
+      bar.appendChild(p);
+      if (chaining) return; // the next sheet opens at once: keep the scrim and the scroll lock
+      document.body.classList.remove('is-sheet-open');
+      if (scrim) scrim.classList.remove('is-on');
+      if (window.visualViewport) { visualViewport.removeEventListener('resize', keyboardInset); visualViewport.removeEventListener('scroll', keyboardInset); }
+      document.documentElement.style.removeProperty('--kb');
+    }
+
+    function render() {
+      const s = store.get();
+      const pl = planning[s.planning];
+      setField('planning', pl ? pl.label : 'Your project', pl ? pl.company : 'Choose a service', !!pl);
+      setField('city', s.city || 'City', s.city ? 'Property city' : 'Add a city', !!s.city);
+      setField('start', s.startLabel || 'Start', s.startLabel ? 'Target start' : 'Add a month', !!s.startLabel);
+      setField('budget', s.budget ? budgets[s.budget] : 'Budget', s.budget ? 'Estimated budget' : 'Add a range', !!s.budget);
+      $$('.opt', pops.planning).forEach((o) => o.setAttribute('aria-pressed', String(o.dataset.value === s.planning)));
+      $$('.opt', pops.budget).forEach((o) => o.setAttribute('aria-pressed', String(o.dataset.value === s.budget)));
+      $$('.opt-city', pops.city).forEach((o) => o.setAttribute('aria-pressed', String(o.dataset.value === s.city)));
+    }
+    function setField(key, label, sub, has) {
+      const f = fields[key];
+      $('[data-label]', f).textContent = label;
+      $('[data-sub]', f).textContent = sub;
+      f.classList.toggle('has-value', has);
+    }
+
+    function open(key) {
+      if (openKey === key) return;
+      close(false, mqSheet.matches);
+      const f = fields[key], p = pops[key];
+      if (!f || !p) return;
+      openKey = key;
+      const sheet = mqSheet.matches;
+      p.style.left = '';
+      if (sheet) sheetOn(p);
+      p.hidden = false;
+      f.setAttribute('aria-expanded', 'true');
+      raise(key);
+      if (!sheet) {
+        const max = bar.clientWidth - p.offsetWidth;
+        p.style.left = clamp(f.offsetLeft, 0, Math.max(0, max)) + 'px';
+      }
+      if (key === 'start') buildCalendar();
+      const pickFirst = () => { const first = $('[aria-pressed="true"]:not(.pop-close)', p) || $('.opt, .cal-month', p) || $('button', p); if (first) first.focus({ preventScroll: true }); };
+      if (key === 'city') {
+        const inp = $('[data-city-input]', p); inp.value = store.get().city || ''; filterCities('');
+        // On touch the keyboard would cover the list; the input is one tap away instead.
+        setTimeout(() => (mqFine.matches ? inp.focus() : pickFirst()), 30);
+      } else setTimeout(pickFirst, 30);
+      if (heroApi) heroApi.hold(true);
+    }
+    function close(restoreFocus = true, chaining = false) {
+      if (!openKey) return;
+      const f = fields[openKey], p = pops[openKey];
+      p.hidden = true;
+      sheetOff(p, chaining);
+      f.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) f.focus({ preventScroll: true });
+      openKey = '';
+      if (heroApi) heroApi.hold(false);
+    }
+    function next(key) {
+      const i = order.indexOf(key);
+      const nk = order[i + 1];
+      if (nk) open(nk); else { close(false); raise(''); $('[data-send]', bar).focus({ preventScroll: true }); }
+    }
+
+    order.forEach((k) => {
+      fields[k].addEventListener('click', () => (openKey === k ? close() : open(k)));
+      fields[k].addEventListener('mouseenter', () => { if (!openKey) raise(k); });
+    });
+    bar.addEventListener('mouseleave', () => { if (!openKey) raise(store.get().planning ? '' : 'planning'); });
+
+    // Planning
+    $$('.opt', pops.planning).forEach((o) => o.addEventListener('click', () => { store.set({ planning: o.dataset.value }, 'bar'); next('planning'); }));
+
+    // City
+    const cityInput = $('[data-city-input]', pops.city);
+    const cityList = $('[data-city-list]', pops.city);
+    const allCities = DATA.cities || [];
+    function filterCities(q) {
+      q = q.trim().toLowerCase();
+      const items = (q ? allCities.filter((c) => c.toLowerCase().includes(q)) : allCities.slice(0, 12)).slice(0, 12);
+      cityList.innerHTML = '';
+      items.forEach((c) => {
+        const li = document.createElement('li');
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'opt opt-city'; b.dataset.value = c;
+        b.setAttribute('aria-pressed', String(c === store.get().city));
+        b.innerHTML = '<span class="opt-label"></span>';
+        b.firstChild.textContent = c;
+        b.addEventListener('click', () => { store.set({ city: c }, 'bar'); next('city'); });
+        li.appendChild(b); cityList.appendChild(li);
+      });
+      if (q && !items.some((c) => c.toLowerCase() === q)) {
+        const li = document.createElement('li');
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'opt opt-city';
+        b.innerHTML = '<span class="opt-label"></span><span class="opt-sub">Use this city</span>';
+        b.firstChild.textContent = cityInput.value.trim();
+        b.addEventListener('click', () => { store.set({ city: cityInput.value.trim() }, 'bar'); next('city'); });
+        li.appendChild(b); cityList.prepend(li);
+      }
+    }
+    cityInput.addEventListener('input', () => filterCities(cityInput.value));
+    cityInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); const v = cityInput.value.trim(); if (v) { store.set({ city: v }, 'bar'); next('city'); } }
+    });
+
+    // Start month: a rolling window of twelve months from the current one
+    const now = new Date();
+    const base = now.getFullYear() * 12 + now.getMonth();
+    let offset = 0;
+    const grid = $('[data-cal-grid]', pops.start), yearEl = $('[data-cal-year]', pops.start);
+    const prevB = $('[data-cal-prev]', pops.start), nextB = $('[data-cal-next]', pops.start), flexB = $('[data-cal-flex]', pops.start);
+    const monthAt = (k) => ({ y: Math.floor(k / 12), m: k % 12 });
+    function buildCalendar() {
+      const first = monthAt(base + offset), last = monthAt(base + offset + 11);
+      yearEl.textContent = `${MONTHS[first.m]} ${first.y} to ${MONTHS[last.m]} ${last.y}`;
+      prevB.disabled = offset <= 0;
+      nextB.disabled = offset >= 24;
+      grid.innerHTML = '';
+      const sel = store.get().startLabel;
+      for (let k = 0; k < 12; k++) {
+        const { y, m } = monthAt(base + offset + k);
+        const label = `${MONTHS[m]} ${y}`;
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'cal-month';
+        b.innerHTML = '<span class="cal-m"></span><span class="cal-y"></span>';
+        b.firstChild.textContent = MONTHS[m];
+        b.lastChild.textContent = String(y);
+        b.setAttribute('aria-label', label);
+        b.setAttribute('aria-pressed', String(sel === label));
+        b.addEventListener('click', () => { store.set({ startLabel: label }, 'bar'); next('start'); });
+        grid.appendChild(b);
+      }
+      flexB.setAttribute('aria-pressed', String(sel === 'Flexible'));
+    }
+    prevB.addEventListener('click', () => { offset = Math.max(0, offset - 12); buildCalendar(); });
+    nextB.addEventListener('click', () => { offset = Math.min(24, offset + 12); buildCalendar(); });
+    flexB.addEventListener('click', () => { store.set({ startLabel: 'Flexible' }, 'bar'); next('start'); });
+
+    // Budget
+    $$('.opt', pops.budget).forEach((o) => o.addEventListener('click', () => { store.set({ budget: o.dataset.value }, 'bar'); next('budget'); }));
+
+    // Outside click / escape
+    document.addEventListener('pointerdown', (e) => {
+      if (!openKey) return;
+      const p = pops[openKey];
+      if (!bar.contains(e.target) && !p.contains(e.target) && !(scrim && scrim.contains(e.target))) close(false);
+    });
+    // Rotating or resizing with a popover open: close it rather than leave it in the wrong form.
+    mqSheet.addEventListener('change', () => { if (openKey) close(false); });
+    bar.addEventListener('keydown', (e) => { if (e.key === 'Escape' && openKey) { e.stopPropagation(); close(); } });
+
+    // Send
+    $('[data-send]', bar).addEventListener('click', () => {
+      close(false);
+      goToContact();
+    });
+
+    store.on(render);
+    render();
+  }
+
+  function goToContact() {
+    const target = $('#contact');
+    if (!target) return;
+    target.scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', block: 'start' });
+    const name = $('#f-name');
+    setTimeout(() => {
+      const empty = $$('#f-name, #f-email, #f-planning').find((el) => !el.value);
+      (empty || name).focus({ preventScroll: true });
+    }, reduce() ? 0 : 900);
+  }
+
+  /* --------------------------------------------------------------- reveal */
+  function initReveal() {
+    const els = $$('[data-reveal]');
+    if (!('IntersectionObserver' in window) || reduce()) { els.forEach((el) => el.classList.add('is-in')); return; }
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add('is-in'); io.unobserve(en.target); } });
+    }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+    els.forEach((el) => io.observe(el));
+  }
+
+  /* ------------------------------------------------------- lazy videos */
+  function initLazyVideos() {
+    const vids = $$('[data-lazy-video]');
+    if (!vids.length) return;
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        const v = en.target;
+        if (en.isIntersecting) {
+          if (reduce() || saveData) return;
+          if (!v.getAttribute('src')) { v.preload = 'auto'; v.src = mqMobile.matches ? v.dataset.srcM : v.dataset.srcD; }
+          const p = v.play(); if (p && p.catch) p.catch(() => {});
+        } else if (!v.paused) v.pause();
+      });
+    }, { rootMargin: '200px 0px' });
+    vids.forEach((v) => io.observe(v));
+  }
+
+  /* --------------------------------------------------- companies stack */
+  function initCompanies() {
+    const section = $('#companies');
+    const items = $$('[data-company]');
+    if (!section || !items.length) return;
+    items.forEach((it) => {
+      const shade = document.createElement('span');
+      shade.className = 'chapter-dim';
+      shade.setAttribute('aria-hidden', 'true');
+      it.appendChild(shade);
+      it._shade = shade;
+      it._video = $('video', it);
+    });
+    $$('[data-preset]').forEach((a) => a.addEventListener('click', () => store.set({ planning: a.dataset.preset }, 'preset')));
+
+    const cur = new IntersectionObserver((entries) => {
+      entries.forEach((en) => en.target.classList.toggle('is-current', en.isIntersecting));
+    }, { threshold: 0.55 });
+    items.forEach((it) => cur.observe(it));
+
+    const frame = () => {
+      if (!mqStack.matches || reduce()) return;
+      const vh = window.innerHeight;
+      const stickTop = navH() + vh * 0.03;
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        const nxt = items[i + 1];
+        let p = 0;
+        if (nxt) {
+          const r = nxt.getBoundingClientRect().top;
+          p = clamp(1 - (r - stickTop) / it.offsetHeight, 0, 1);
+        }
+        it.style.transform = p ? `scale(${(1 - 0.05 * p).toFixed(4)})` : '';
+        it._shade.style.opacity = (0.6 * p).toFixed(3);
+        // A chapter fully covered by the next one stops decoding its video.
+        const v = it._video;
+        if (v && v.getAttribute('src')) {
+          if (p > 0.97 && !v.paused) v.pause();
+          else if (p < 0.9 && v.paused && !reduce() && !saveData && it.getBoundingClientRect().top < vh) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); }
+        }
+      }
+    };
+    new IntersectionObserver(([en]) => {
+      if (en.isIntersecting) ticker.add(frame); else ticker.remove(frame);
+    }).observe(section);
+    mqStack.addEventListener('change', () => items.forEach((it) => { it.style.transform = ''; it._shade.style.opacity = '0'; }));
+  }
+
+  /* ----------------------------------------------------------- materials */
+  function initMaterials() {
+    const mats = {}; (DATA.materials || []).forEach((m) => { mats[m.key] = m; });
+    const keys = Object.keys(mats);
+    const detail = $('[data-detail]');
+    const countEl = $('[data-request-count]');
+
+    function syncHearts() {
+      const sel = store.get().materials || {};
+      $$('[data-heart]').forEach((h) => {
+        const on = !!sel[h.dataset.heart];
+        h.setAttribute('aria-pressed', String(on));
+        const name = (mats[h.dataset.heart] || {}).name || '';
+        h.setAttribute('aria-label', on ? `Remove ${name} from your request` : `Add ${name} to your request`);
+      });
+      const dh = $('[data-d-heart]');
+      if (dh && detail.dataset.key) {
+        const on = !!sel[detail.dataset.key];
+        dh.setAttribute('aria-pressed', String(on));
+        dh.setAttribute('aria-label', on ? 'Remove from your request' : 'Add to your request');
+      }
+      const count = Object.keys(sel).length;
+      if (countEl) { countEl.textContent = String(count); countEl.classList.toggle('has-items', count > 0); }
+    }
+    function toggle(key, btn) {
+      const sel = Object.assign({}, store.get().materials || {});
+      if (sel[key]) delete sel[key]; else sel[key] = 1;
+      store.set({ materials: sel }, 'heart');
+      if (btn && !reduce()) { btn.classList.remove('is-pop'); void btn.offsetWidth; btn.classList.add('is-pop'); }
+    }
+    document.addEventListener('click', (e) => {
+      const h = e.target.closest('[data-heart]');
+      if (h) { e.preventDefault(); toggle(h.dataset.heart, h); return; }
+      const o = e.target.closest('[data-open]');
+      if (o) { e.preventDefault(); openDetail(o.dataset.open, $('.card-img', o.closest('.card'))); }
+    });
+    store.on(syncHearts);
+    syncHearts();
+
+    if (!detail) return;
+    const scrollBox = $('[data-detail-scroll]', detail);
+    const main = $('[data-d-main]', detail);
+    const lo = $('[data-d-lo]', detail), hi = $('[data-d-hi]', detail);
+    const thumbsBox = $('[data-d-thumbs]', detail);
+    const moreBox = $('[data-d-more]', detail);
+    const qtyOut = $('[data-d-qty]', detail);
+    const addBtn = $('[data-d-add]', detail), addLabel = $('[data-d-add-label]', detail);
+    const cityIn = $('[data-d-city]', detail), startIn = $('[data-d-start]', detail);
+    let qty = 1, lastFocus = null, isOpen = false;
+
+    $$('[data-dstagger]', detail).forEach((el, i) => el.style.setProperty('--i', String(i)));
+
+    function setMain(lowSrc, highSrc, alt) {
+      hi.classList.remove('is-loaded');
+      lo.src = lowSrc; lo.alt = alt || '';
+      hi.alt = '';
+      hi.onload = () => hi.classList.add('is-loaded');
+      hi.src = highSrc;
+      if (hi.complete && hi.naturalWidth) hi.classList.add('is-loaded');
+    }
+
+    function fill(key) {
+      const m = mats[key];
+      detail.dataset.key = key;
+      $('[data-d-crumb]', detail).textContent = m.name;
+      $('[data-d-name]', detail).textContent = m.name;
+      $('[data-d-about-h]', detail).textContent = `About ${m.name.toLowerCase()}`;
+      $('[data-d-about]', detail).textContent = m.about;
+      $('[data-d-unit]', detail).textContent = m.unit;
+      const sel = store.get().materials || {};
+      qty = sel[key] || 1;
+      qtyOut.textContent = String(qty);
+      cityIn.value = store.get().city || '';
+      startIn.value = store.get().startLabel || '';
+      updateAdd();
+      // Gallery: the material itself plus two related views
+      thumbsBox.innerHTML = '';
+      const views = [{ thumb: m.card, large: m.large, alt: m.alt }].concat(m.gallery.slice(0, 2).map((g) => ({ thumb: g.thumb, large: g.large, alt: '' })));
+      views.forEach((v, i) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'd-thumb';
+        b.setAttribute('aria-pressed', String(i === 0));
+        b.setAttribute('aria-label', i === 0 ? `Show ${m.name}` : `Show related view ${i}`);
+        const img = document.createElement('img'); img.src = v.thumb; img.alt = ''; img.loading = 'lazy';
+        b.appendChild(img);
+        b.addEventListener('click', () => {
+          $$('.d-thumb', thumbsBox).forEach((t) => t.setAttribute('aria-pressed', String(t === b)));
+          setMain(v.thumb, v.large, v.alt);
+        });
+        thumbsBox.appendChild(b);
+      });
+      // Includes
+      const inc = $('[data-d-includes]', detail);
+      inc.innerHTML = '';
+      m.includes.forEach(([icon, label]) => {
+        const li = document.createElement('li');
+        li.innerHTML = `<svg class="i" aria-hidden="true" focusable="false"><use href="#i-${icon}"/></svg><span></span>`;
+        li.lastChild.textContent = label;
+        inc.appendChild(li);
+      });
+      // More materials: the next four in order
+      moreBox.innerHTML = '';
+      const start = keys.indexOf(key);
+      for (let k = 1; k <= 4; k++) {
+        const mk = keys[(start + k) % keys.length];
+        moreBox.appendChild(cardFor(mk));
+      }
+      syncHearts();
+    }
+
+    function cardFor(key) {
+      const m = mats[key];
+      const li = document.createElement('li');
+      li.className = 'card'; li.dataset.card = key;
+      li.innerHTML = `<button class="card-open" type="button" data-open="${key}" aria-haspopup="dialog">
+          <img class="card-img" alt="" loading="lazy" width="700" height="924">
+          <span class="card-shade" aria-hidden="true"></span>
+          <span class="card-text"><span class="card-name"></span><span class="card-short"></span></span>
+        </button>
+        <button class="heart" type="button" data-heart="${key}" aria-pressed="false"><svg class="i i-heart" aria-hidden="true" focusable="false"><use href="#i-heart"/></svg><svg class="i i-heart-fill" aria-hidden="true" focusable="false"><use href="#i-heart-fill"/></svg></button>`;
+      const img = $('.card-img', li); img.src = m.card; img.alt = m.alt;
+      $('.card-name', li).textContent = m.name;
+      $('.card-short', li).textContent = m.short;
+      return li;
+    }
+
+    function updateAdd() {
+      const sel = store.get().materials || {};
+      const key = detail.dataset.key;
+      const added = sel[key] && sel[key] === qty;
+      addBtn.classList.toggle('is-added', !!added);
+      addLabel.textContent = added ? 'Added to request' : (sel[key] ? 'Update request' : 'Add to request');
+    }
+    $('[data-d-minus]', detail).addEventListener('click', () => { qty = Math.max(1, qty - 1); qtyOut.textContent = String(qty); updateAdd(); });
+    $('[data-d-plus]', detail).addEventListener('click', () => { qty = Math.min(99, qty + 1); qtyOut.textContent = String(qty); updateAdd(); });
+    addBtn.addEventListener('click', () => {
+      const sel = Object.assign({}, store.get().materials || {});
+      sel[detail.dataset.key] = qty;
+      const patch = { materials: sel };
+      if (cityIn.value.trim()) patch.city = cityIn.value.trim();
+      if (startIn.value.trim()) patch.startLabel = startIn.value.trim();
+      store.set(patch, 'detail');
+      updateAdd();
+    });
+    $('[data-d-heart]', detail).addEventListener('click', (e) => { e.stopPropagation(); toggle(detail.dataset.key, e.currentTarget); });
+    store.on(() => { if (isOpen) updateAdd(); });
+
+    function fly(a, src, done) {
+      if (!a || !a.width || reduce()) { done(); return; }
+      const b = main.getBoundingClientRect();
+      const f = document.createElement('div');
+      f.className = 'flight';
+      const img = new Image(); img.alt = ''; img.src = src; f.appendChild(img);
+      Object.assign(f.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px', borderRadius: '12px' });
+      document.body.appendChild(f);
+      const t0 = performance.now(), D = 900;
+      const step = (now) => {
+        const t = clamp((now - t0) / D, 0, 1), p = easeInOutCubic(t);
+        f.style.left = lerp(a.left, b.left, p) + 'px';
+        f.style.top = lerp(a.top, b.top, p) + 'px';
+        f.style.width = lerp(a.width, b.width, p) + 'px';
+        f.style.height = lerp(a.height, b.height, p) + 'px';
+        f.style.borderRadius = lerp(12, 10, p) + 'px';
+        if (t < 1) requestAnimationFrame(step);
+        else { done(); requestAnimationFrame(() => f.remove()); }
+      };
+      requestAnimationFrame(step);
+    }
+
+    function openDetail(key, fromImg) {
+      if (!mats[key]) return;
+      const m = mats[key];
+      // Measure the source card before the detail is refilled or scrolled.
+      const fromRect = fromImg ? fromImg.getBoundingClientRect() : null;
+      const fromSrc = fromImg ? (fromImg.currentSrc || fromImg.src) : m.card;
+      if (!isOpen) lastFocus = document.activeElement;
+      const already = isOpen;
+      fill(key);
+      main.classList.add('is-hidden');
+      lo.removeAttribute('src'); hi.removeAttribute('src'); hi.classList.remove('is-loaded');
+      if (!already) {
+        detail.hidden = false;
+        document.body.classList.add('is-locked', 'is-detail');
+        setInert(true, ['[data-nav]']);
+        const nav = $('[data-nav]'); if (nav && nav.applySolid) nav.applySolid();
+      }
+      scrollBox.scrollTop = 0;
+      isOpen = true;
+      requestAnimationFrame(() => {
+        detail.classList.add('is-open');
+        fly(fromRect, fromSrc, () => {
+          setMain(m.card, m.large, m.alt);
+          main.classList.remove('is-hidden');
+        });
+      });
+      setTimeout(() => { const h = $('[data-d-name]', detail); h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }, reduce() ? 0 : 400);
+    }
+
+    function closeDetail(toTop) {
+      if (!isOpen) return;
+      isOpen = false;
+      detail.classList.remove('is-open');
+      document.body.classList.remove('is-detail');
+      setInert(false);
+      const nav = $('[data-nav]'); if (nav && nav.applySolid) nav.applySolid();
+      setTimeout(() => {
+        detail.hidden = true;
+        document.body.classList.remove('is-locked');
+        if (toTop) window.scrollTo({ top: 0, behavior: 'auto' });
+        else if (lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
+      }, reduce() ? 0 : 550);
+    }
+
+    $$('[data-detail-close]', detail).forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); closeDetail(false); }));
+    $('[data-detail-home]', detail).addEventListener('click', (e) => { e.preventDefault(); closeDetail(true); });
+    detail.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDetail(false); });
+    // Nav links while the detail is open: close it first, then follow the link.
+    $$('[data-nav] a[href^="#"]').forEach((a) => a.addEventListener('click', (e) => {
+      if (!isOpen) return;
+      e.preventDefault();
+      const href = a.getAttribute('href');
+      closeDetail(href === '#top');
+      if (href !== '#top') setTimeout(() => { const t = $(href); if (t) t.scrollIntoView({ behavior: 'auto' }); }, reduce() ? 0 : 560);
+    }));
+    window.__ariaDetail = { open: openDetail, close: closeDetail };
+  }
+
+  /* -------------------------------------------------------------- record */
+  function initRecord() {
+    // The outcomes ledger is a static table; nothing to wire.
+  }
+
+  /* ---------------------------------------------------------------- form */
+  function initForm() {
+    const form = $('[data-form]');
+    if (!form) return;
+    const f = {
+      name: $('#f-name'), email: $('#f-email'), phone: $('#f-phone'), planning: $('#f-planning'),
+      city: $('#f-city'), start: $('#f-start'), budget: $('#f-budget'), message: $('#f-message'),
+    };
+    const matsBox = $('[data-form-materials]', form), chips = $('[data-chips]', form), matsInput = $('[data-materials-input]', form);
+    const status = $('[data-status]', form), submit = $('[data-submit]', form);
+    const mats = {}; (DATA.materials || []).forEach((m) => { mats[m.key] = m; });
+    const dirty = new Set();
+    Object.entries(f).forEach(([k, el]) => el.addEventListener('input', () => dirty.add(k)));
+    const hint = $('[data-route-hint]', form);
+    const routeHint = () => {
+      const o = (DATA.planning || {})[f.planning.value];
+      hint.innerHTML = '';
+      if (!o) return;
+      hint.append('Handled by ');
+      const b = document.createElement('b'); b.textContent = o.company; hint.append(b);
+    };
+    f.planning.addEventListener('change', routeHint);
+    if (status.textContent.trim()) status.classList.add(/received|sent/.test(status.textContent) ? 'is-ok' : 'is-err');
+
+    function prefill(s, source) {
+      const put = (k, v) => { if (v !== undefined && v !== null && (!dirty.has(k) || source === 'bar' || source === 'preset' || source === 'detail')) f[k].value = v; };
+      if (s.planning) put('planning', s.planning);
+      if (s.city) put('city', s.city);
+      if (s.startLabel) put('start', s.startLabel);
+      if (s.budget) put('budget', s.budget);
+      const sel = s.materials || {};
+      const list = Object.keys(sel).filter((k) => mats[k]);
+      matsBox.hidden = list.length === 0;
+      chips.innerHTML = '';
+      list.forEach((k) => {
+        const li = document.createElement('li');
+        li.className = 'chip';
+        li.innerHTML = '<span></span><b></b><button type="button"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-x"/></svg><span class="sr-only"></span></button>';
+        li.firstChild.textContent = mats[k].name;
+        li.children[1].textContent = '×' + sel[k];
+        $('.sr-only', li).textContent = `Remove ${mats[k].name}`;
+        $('button', li).addEventListener('click', () => {
+          const next = Object.assign({}, store.get().materials); delete next[k];
+          store.set({ materials: next }, 'form');
+        });
+        chips.appendChild(li);
+      });
+      matsInput.value = JSON.stringify(list.map((k) => ({ key: k, qty: sel[k] })));
+      if (list.length && !f.planning.value) f.planning.value = 'materials';
+      routeHint();
+    }
+    store.on(prefill);
+    prefill(store.get(), 'init');
+
+    const rules = {
+      name: (v) => v.trim().length >= 2,
+      email: (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()),
+      planning: (v) => !!v,
+    };
+    function check(k) {
+      const ok = rules[k](f[k].value);
+      f[k].setAttribute('aria-invalid', String(!ok));
+      const err = $('#e-' + k); if (err) err.hidden = ok;
+      return ok;
+    }
+    Object.keys(rules).forEach((k) => {
+      f[k].addEventListener('blur', () => { if (f[k].value) check(k); });
+      f[k].addEventListener('input', () => { if (f[k].getAttribute('aria-invalid') === 'true') check(k); });
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const bad = Object.keys(rules).filter((k) => !check(k));
+      if (bad.length) { f[bad[0]].focus(); setStatus('Check the highlighted fields and try again.', 'err'); return; }
+      if (!window.fetch) { form.submit(); return; }
+      submit.classList.add('is-busy'); submit.setAttribute('aria-busy', 'true');
+      setStatus('Sending your request…', '');
+      try {
+        const res = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } });
+        const data = await res.json().catch(() => ({}));
+        if (data.token) form.elements.token.value = data.token;
+        if (res.ok && data.ok) {
+          setStatus(data.message || 'Thank you. Your request has been received.', 'ok');
+          form.reset(); dirty.clear();
+          store.set({ planning: '', city: '', startLabel: '', budget: '', materials: {} }, 'sent');
+        } else {
+          if (data.errors) Object.keys(data.errors).forEach((k) => { if (f[k]) { f[k].setAttribute('aria-invalid', 'true'); const err = $('#e-' + k); if (err) { err.textContent = data.errors[k]; err.hidden = false; } } });
+          setStatus(data.message || 'Something went wrong sending your request. Please try again in a moment.', 'err');
+        }
+      } catch (err) {
+        setStatus('The connection dropped before your request was sent. Check your connection and try again.', 'err');
+      } finally {
+        submit.classList.remove('is-busy'); submit.removeAttribute('aria-busy');
+      }
+    });
+    function setStatus(text, kind) {
+      status.textContent = text;
+      status.classList.toggle('is-ok', kind === 'ok');
+      status.classList.toggle('is-err', kind === 'err');
+    }
+  }
+
+  /* -------------------------------------------------------------- anchors */
+  function initAnchors() {
+    $$('[data-home]').forEach((a) => a.addEventListener('click', (e) => {
+      if (document.body.classList.contains('is-detail')) return; // handled by the detail view
+      e.preventDefault();
+      window.scrollTo({ top: 0, behavior: reduce() ? 'auto' : 'smooth' });
+    }));
+    $$('a[href="#contact"]').forEach((a) => a.addEventListener('click', (e) => {
+      if (document.body.classList.contains('is-detail')) return;
+      e.preventDefault();
+      goToContact();
+    }));
+  }
+
+  /* ----------------------------------------------------------------- boot */
+  initCursor();
+  initNav();
+  const heroApi = initHero();
+  initIntent(heroApi);
+  initReveal();
+  initLazyVideos();
+  initCompanies();
+  initMaterials();
+  initRecord();
+  initForm();
+  initAnchors();
+})();
