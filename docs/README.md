@@ -129,7 +129,7 @@ BASELINE=<last deployed commit> python3 dev/deploy/push.py . upload
 BASELINE=<last deployed commit> python3 dev/deploy/push.py . verify   # sizes on the server vs the repo
 ```
 
-Last deployed commit: `1c6d537` (round 2). The group card commit `73159c0` is not on the server yet.
+Last deployed commit: `73159c0` (round 3, the group card). Later commits so far only touch `dev/` and `docs/`.
 
 ## Checks
 
