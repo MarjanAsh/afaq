@@ -19,6 +19,7 @@ require __DIR__ . '/sections/hero.php';
 require __DIR__ . '/sections/businesses.php';
 if ($D['show_materials']) require __DIR__ . '/sections/materials.php';
 require __DIR__ . '/sections/record.php';
+require __DIR__ . '/sections/group-card.php';
 require __DIR__ . '/sections/vision.php';
 ?>
 </main>

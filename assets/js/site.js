@@ -1150,6 +1150,105 @@
     if (plan && (DATA.planning || {})[plan]) store.set({ planning: plan }, 'preset');
   }
 
+  /* ----------------------------------------------------------- group card */
+  /* The metal card on the homepage. The page is a plain section until this adds .is-live; from then on the card,
+     the picture ring, the plinth and the closing copy follow the scroll position through the pinned stage. */
+  function initGroupCard() {
+    const sec = $('[data-gcard]');
+    if (!sec) return;
+    const stage = $('.gcard-stage', sec), card = $('.gcard-card', sec), ring = $('.gcard-ring', sec);
+    const copy = $('.gcard-copy', sec), plinth = $('.gcard-plinth', sec), sheens = $$('.gcard-sheen', sec);
+    const driven = [card, ring, copy, plinth].concat(sheens);
+    const mqTall = matchMedia('(min-height: 561px)');
+    const can3d = !!(window.CSS && CSS.supports && CSS.supports('transform-style', 'preserve-3d'));
+    const span = (v, a, b) => clamp((v - a) / (b - a), 0, 1);
+    const lean = { x: 0, y: 0, tx: 0, ty: 0 };
+    let live = false, H = 0, ch = 0, track = 1, copyTop = 0, p = 0, ringO = '';
+
+    const measure = () => { H = stage.offsetHeight; ch = card.offsetHeight; copyTop = copy.offsetTop; track = Math.max(1, sec.offsetHeight - H); };
+    const setLive = () => {
+      const on = can3d && mqTall.matches && !reduce() && !saveData;
+      if (on !== live) {
+        live = on;
+        sec.classList.toggle('is-live', on);
+        if (!on) { driven.forEach((el) => { el.style.transform = ''; el.style.opacity = ''; el.style.pointerEvents = ''; }); ring.style.removeProperty('--o'); ringO = ''; }
+      }
+      if (live) measure();
+    };
+
+    const frame = (now) => {
+      if (!live) return;
+      p = clamp(-sec.getBoundingClientRect().top / track, 0, 1);
+      lean.x = lerp(lean.x, lean.tx, 0.07); lean.y = lerp(lean.y, lean.ty, 0.07);
+
+      // The card: front, half a turn to the back, a hold there, half a turn home; lifted off the plinth on the way.
+      const rise = easeInOutCubic(span(p, 0.08, 0.44));
+      const settle = easeInOutCubic(span(p, 0.78, 0.96));
+      const mid = Math.sin(Math.PI * span(p, 0.12, 0.84));
+      const rotY = lerp(-16, -10, span(p, 0, 0.12)) + easeInOutCubic(span(p, 0.12, 0.42)) * 188
+        + span(p, 0.42, 0.56) * 10 + easeInOutCubic(span(p, 0.56, 0.84)) * 164 + lean.x;
+      const rotX = 3 - mid * 12 + lean.y;
+      // Phones: the card rides higher and the ring runs under it, then slips behind it when the copy comes in.
+      const phone = mqMobile.matches;
+      // It ends just above the closing copy, wherever that sits on this screen, and never under the navigation.
+      const midY = H * (phone ? 0.37 : 0.45);
+      const endY = clamp(copyTop - H * 0.05 - ch * 0.45, navH() + ch * 0.45 + 14, midY);
+      const y = -rise * (H * 0.64 - ch / 2 - midY) - settle * (midY - endY);
+      const scale = 1 + rise * 0.1 - settle * 0.1;
+      card.style.transform = `translate3d(0,${y.toFixed(1)}px,0) rotateZ(${(mid * -7).toFixed(2)}deg) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+      const turn = rotY / 180 + 0.25;
+      const sheenX = lerp(-130, 190, turn - Math.floor(turn));
+      sheens.forEach((s) => { s.style.transform = `translateX(${sheenX.toFixed(1)}%)`; });
+
+      // The ring fades in as the card leaves the plinth and keeps turning, slowly, even when the page is still.
+      const ringIn = span(p, 0.06, 0.3);
+      // (Opacity goes to the tiles through --o: on the ring itself it would flatten the 3D.)
+      const o = (ringIn * (0.8 - 0.25 * settle)).toFixed(2);
+      if (o !== ringO) { ringO = o; ring.style.setProperty('--o', o); }
+      ring.style.transform = `translate3d(0,${((1 - easeInOutCubic(ringIn)) * H * 0.1 - settle * (H * (phone ? 0.63 : 0.44) - endY)).toFixed(1)}px,0) rotateY(${(p * 150 + now * 0.0012 - 12).toFixed(2)}deg)`;
+
+      const gone = span(p, 0.12, 0.34);
+      plinth.style.opacity = (1 - gone).toFixed(3);
+      plinth.style.transform = `translate(-50%,${(gone * 46).toFixed(1)}px)`;
+
+      const told = span(p, 0.84, 0.96);
+      copy.style.opacity = told.toFixed(3);
+      copy.style.transform = `translate3d(0,${((1 - told) * 28).toFixed(1)}px,0)`;
+      copy.style.pointerEvents = told > 0.6 ? '' : 'none';
+    };
+
+    setLive();
+    mqReduce.addEventListener('change', setLive);
+    mqTall.addEventListener('change', setLive);
+    let rz = 0;
+    addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(setLive, 150); });
+
+    new IntersectionObserver(([en]) => {
+      if (en.isIntersecting) ticker.add(frame); else ticker.remove(frame);
+    }).observe(sec);
+    // The ring's pictures are lazy; once the section is about a screen away they are asked for all at once,
+    // so none pops in while it turns.
+    const near = new IntersectionObserver(([en]) => {
+      if (!en.isIntersecting) return;
+      near.disconnect();
+      $$('img', ring).forEach((img) => { img.loading = 'eager'; });
+    }, { rootMargin: '120% 0px' });
+    near.observe(sec);
+
+    // On a mouse the card leans a little toward the pointer.
+    if (mqFine.matches) {
+      stage.addEventListener('pointermove', (e) => {
+        lean.tx = (e.clientX / window.innerWidth - 0.5) * 12;
+        lean.ty = -(e.clientY / window.innerHeight - 0.5) * 7;
+      });
+      stage.addEventListener('pointerleave', () => { lean.tx = 0; lean.ty = 0; });
+    }
+    // The links only show at the end of the turn: a keyboard user who tabs onto one is taken there.
+    copy.addEventListener('focusin', () => {
+      if (live && p < 0.96) window.scrollTo(0, sec.getBoundingClientRect().top + window.scrollY + track);
+    });
+  }
+
   /* ----------------------------------------------------------------- boot */
   presetPlan();
   initCursor();
@@ -1164,4 +1263,5 @@
   initForm();
   initAnchors();
   initMap();
+  initGroupCard();
 })();

@@ -5,14 +5,14 @@ PHP 8 site with no framework and no build step. Hosted on Hostinger (LiteSpeed, 
 ## Folders
 
 ```
-index.php            Homepage: hero, our businesses, track record, vision
+index.php            Homepage: hero, our businesses, track record, group card, vision
 company.php          The four company pages (clean URLs, see .htaccess); built from sections/company/
 founder.php          Founder page
 contact.php          Form endpoint (POST only)
 .htaccess            Clean URLs, caching, blocked folders
 inc/                 bootstrap.php (helpers), data.php (all copy and settings), config.example.php
-sections/            Page parts: head, header, hero, intent-bar, businesses, record, ledger, vision,
-                     founder-bio, contact-form, materials (switched off), footer
+sections/            Page parts: head, header, hero, intent-bar, businesses, record, ledger, group-card,
+                     vision, founder-bio, contact-form, materials (switched off), footer
 sections/company/    Company page parts: hero, about, services, feature, gallery, find-us, siblings
 assets/css/          site.css
 assets/js/           site.js
@@ -62,6 +62,19 @@ Every block reads from the company's entry in `inc/data.php`:
 `phone`, `email`, `address`, `google_business` (profile link), `maps_link`, `maps_embed` (the `src` from Google
 Maps > Share > Embed a map; it must start with `https://www.google.com/maps/embed`), and `instagram`,
 `facebook`, `linkedin`, `youtube`, `tiktok`. Links must be `https://`. The map loads only when the visitor asks for it.
+
+## Group card (homepage)
+
+`sections/group-card.php` sits between Realized outcomes and The vision. The card is drawn in CSS (no image):
+the front carries the group name, the AS mark and the founder; the back lists the four companies and the two
+licence numbers. Its words and the pictures that circle it are in `inc/data.php` under `group_card`
+(`heading`, `holder`, `place`, `licences`, and `ring`: twelve `[company key, picture name]` pairs from
+`assets/images/companies/`). Company names and roles on the back come from `companies`.
+
+With JavaScript the section is a pinned stage driven by the scroll position (`initGroupCard()` in
+`assets/js/site.js`). Without JavaScript, with reduced motion, on data-saver or in a window under 561px high
+it is a plain section: both faces side by side, heading, links, pictures in a row. It is not a payment card
+and must not gain a chip, a number or a network mark.
 
 ## Company pictures
 

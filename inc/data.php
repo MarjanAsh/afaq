@@ -222,4 +222,18 @@ return [
         'quote' => 'Real estate is more than buying and selling. It is recognizing potential, creating value, and bringing the right expertise together to turn opportunities into successful projects.',
         'close' => 'From the first investment decision to the final architectural detail.',
     ],
+
+    // The group card on the homepage (between Realized outcomes and The vision). The card itself is drawn in CSS;
+    // 'ring' lists the company pictures that circle it, as [company key, picture name] under assets/images/companies/.
+    'group_card' => [
+        'heading'  => 'One Vision. Multiple Industries. Endless Opportunities.',
+        'holder'   => ['Aria Seif', 'Founder'],
+        'place'    => 'Southern California',
+        'licences' => ['CSLB #1112370', 'DRE #02086522'],
+        'ring'     => [
+            ['design', 'g1'], ['build', 'g1'], ['finance', 's2'], ['invest', 's1'],
+            ['design', 's2'], ['build', 's1'], ['finance', 'g1'], ['invest', 'g1'],
+            ['design', 's6'], ['build', 's5'], ['finance', 's3'], ['invest', 'g2'],
+        ],
+    ],
 ];
