@@ -84,7 +84,7 @@ const log = (ok, msg) => console.log((ok ? 'PASS ' : 'FAIL ') + msg);
   await page.waitForTimeout(700);
   const sheet = await page.evaluate(() => { const p = document.querySelector('[data-pop="planning"]'); const r = p.getBoundingClientRect(); return { sheet: p.classList.contains('is-sheet'), bottom: Math.round(r.bottom), h: innerHeight }; });
   log(sheet.sheet && sheet.bottom <= sheet.h + 1, 'phone: planning opens as a bottom sheet');
-  await page.screenshot({ path: 'r2/phone-sheet.png' });
+  await page.screenshot({ path: require('path').join(__dirname, 'out', 'phone-sheet.png') });
   await ctx.close();
 
   // No JavaScript: company page content is visible

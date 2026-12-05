@@ -108,7 +108,7 @@ const log = (ok, msg) => console.log((ok ? 'PASS ' : 'FAIL ') + msg);
   page = await ctx.newPage();
   await page.goto(base + '/'); await page.waitForTimeout(800);
   const vis = await page.evaluate ? null : null;
-  await page.screenshot({ path: process.argv[2] || 'nojs.png' });
+  await page.screenshot({ path: process.argv[2] || require('path').join(__dirname, 'out', 'nojs.png') });
   log(true, 'no-JS screenshot written');
   await ctx.close();
 
