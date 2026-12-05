@@ -6,18 +6,19 @@ PHP 8 site with no framework and no build step. Hosted on Hostinger (LiteSpeed, 
 
 ```
 index.php            Homepage: hero, our businesses, track record, vision
-company.php          One template for the four company pages (clean URLs, see .htaccess)
+company.php          The four company pages (clean URLs, see .htaccess); built from sections/company/
 founder.php          Founder page
 contact.php          Form endpoint (POST only)
 .htaccess            Clean URLs, caching, blocked folders
 inc/                 bootstrap.php (helpers), data.php (all copy and settings), config.example.php
-sections/            Page parts: head, header, hero, intent-bar, businesses, record, vision,
+sections/            Page parts: head, header, hero, intent-bar, businesses, record, ledger, vision,
                      founder-bio, contact-form, materials (switched off), footer
+sections/company/    Company page parts: hero, about, services, feature, gallery, find-us, siblings
 assets/css/          site.css
 assets/js/           site.js
 assets/icons/        sprite.svg (Phosphor, licence beside it)
 assets/fonts/        Urbanist, Gilda Display (self-hosted)
-assets/images/       brand/, founder/, fx/, materials/, posters/
+assets/images/       brand/, companies/<key>/, founder/, fx/, materials/, posters/
 assets/videos/       Background loops: <key>-<720|1080|1440|portrait>.<webm|mp4>
 media-masters/       Source clips and their notes. Not deployed.
 dev/                 Local tools. Not deployed.
@@ -32,15 +33,46 @@ Copy `inc/config.example.php` to `inc/config.php` and put any random string in `
 | URL | File | Notes |
 |---|---|---|
 | `/` | `index.php` | |
-| `/aria-seif-group` | `company.php` | placeholder |
-| `/american-alliance-construction` | `company.php` | placeholder, plus the project bar and the Start a project form |
-| `/american-direct-lender` | `company.php` | placeholder |
-| `/luxury-houses` | `company.php` | placeholder |
+| `/aria-seif-group` | `company.php` | adds the A-to-Z lifecycle |
+| `/american-alliance-construction` | `company.php` | adds project figures and cities, the project bar and the Start a project form |
+| `/american-direct-lender` | `company.php` | adds the loan program groups |
+| `/luxury-houses` | `company.php` | adds the realized outcomes table |
 | `/founder` | `founder.php` | |
 
 Company order, names, one-line descriptions and slugs live in `inc/data.php` (`companies`).
 `contact_slug` in the same file names the page that carries the form; every "Start a project" link goes there.
 `show_materials` switches the international materials section back on.
+
+The project bar (Your project / City / Start / Budget) sits in the American Alliance Construction chapter
+of the homepage and in that company's page hero. It is no longer in the homepage hero.
+"Start a project" on the other three company pages opens the form with their service chosen (`?plan=<key>`).
+
+## Company pages
+
+Every block reads from the company's entry in `inc/data.php`:
+
+| Block | Reads |
+|---|---|
+| About | `text`, `tags`, `licence` |
+| Services / Loan programs | `list`, `icons`, pictures `s1`..`s6` |
+| Pictures | `gallery` (one alt text per picture `g1`..`g3`) |
+| Find us | `contact` |
+
+**Find us** stays hidden until something is entered. Fill the company's `contact` values in `inc/data.php`:
+`phone`, `email`, `address`, `google_business` (profile link), `maps_link`, `maps_embed` (the `src` from Google
+Maps > Share > Embed a map; it must start with `https://www.google.com/maps/embed`), and `instagram`,
+`facebook`, `linkedin`, `youtube`, `tiktok`. Links must be `https://`. The map loads only when the visitor asks for it.
+
+## Company pictures
+
+```bash
+dev/encode-images.sh           # every picture in the manifest
+dev/encode-images.sh build     # one company
+```
+
+Pictures are stills from the generated clips in `media-masters/stills/`; `manifest.tsv` there says which clip
+and which second each one comes from. The script writes AVIF and WebP at 640 and 1280 wide into
+`assets/images/companies/<key>/`. A service card without a picture falls back to its icon.
 
 ## Local preview
 

@@ -6,6 +6,19 @@ declare(strict_types=1);
  * licence numbers, project counts and outcomes come from Aria Seif's operating background (2025).
  */
 
+/*
+ * Where each company can be found. Everything is empty until the client sends it; an empty value hides
+ * its button, and a company with nothing filled in shows no "Find us" section at all.
+ *   google_business  link to the Google Business profile
+ *   maps_embed       the src of Google Maps' own "Embed a map" iframe (https://www.google.com/maps/embed?...)
+ *   maps_link        link that opens the place in Google Maps
+ */
+$contact = [
+    'phone' => '', 'email' => '', 'address' => '',
+    'google_business' => '', 'maps_embed' => '', 'maps_link' => '',
+    'instagram' => '', 'facebook' => '', 'linkedin' => '', 'youtube' => '', 'tiktok' => '',
+];
+
 return [
 
     'site' => [
@@ -37,6 +50,8 @@ return [
             'licence'  => 'Consulting, design and property advisory',
             'icon'     => 'compass',
             'cta'      => 'View Aria Seif Group',
+            'icons'    => ['chart-line-up', 'magnifying-glass', 'armchair', 'blueprint', 'swatches', 'clipboard-text'],
+            'contact'  => $contact,
         ],
         [
             'key'      => 'build',
@@ -52,6 +67,9 @@ return [
             'licence'  => 'California Contractor License #1112370. Licensed, bonded and insured.',
             'icon'     => 'seal-check',
             'cta'      => 'View American Alliance Construction',
+            'icons'    => ['hammer', 'crane', 'arrows-out', 'cooking-pot', 'fire', 'armchair'],
+            'gallery'  => ['A finished modern home with stucco and timber cladding at golden hour', 'A freshly poured concrete foundation on a hillside lot'],
+            'contact'  => $contact,
         ],
         [
             'key'      => 'finance',
@@ -67,6 +85,9 @@ return [
             'licence'  => 'Equal Housing Opportunity',
             'icon'     => 'house-line',
             'cta'      => 'View American Direct Lender',
+            'icons'    => ['files', 'bank', 'vault', 'file-dashed', 'bridge', 'key'],
+            'gallery'  => ['A quiet residential street of Mediterranean-style homes at dusk'],
+            'contact'  => $contact,
         ],
         [
             'key'      => 'invest',
@@ -82,6 +103,8 @@ return [
             'licence'  => 'Boutique real estate brokerage, DRE #02086522',
             'icon'     => 'seal-check',
             'cta'      => 'View Luxury Houses',
+            'icons'    => ['diamond', 'binoculars', 'lock-key', 'handshake', 'wrench', 'trend-up'],
+            'contact'  => $contact,
         ],
     ],
 
@@ -194,7 +217,7 @@ return [
     ],
 
     'vision' => [
-        'quote' => 'Real estate is more than buying and selling properties. It is about recognizing potential, creating value, and bringing together the right expertise to transform opportunities into successful projects.',
+        'quote' => 'Real estate is more than buying and selling. It is recognizing potential, creating value, and bringing the right expertise together to turn opportunities into successful projects.',
         'close' => 'From the first investment decision to the final architectural detail.',
     ],
 ];

@@ -43,7 +43,7 @@ $licence = [
   </div>
   <div class="footer-base">
     <p>&copy; <?= date('Y') ?> <?= e($D['site']['name']) ?>. All rights reserved.</p>
-    <p>Background footage is illustrative and computer-generated; it does not show actual projects.</p>
+    <p>Background footage and pictures are illustrative and computer-generated; they do not show actual projects.</p>
   </div>
 </footer>
 

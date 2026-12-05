@@ -28,7 +28,8 @@
         <div class="f"><label for="f-planning">What are you planning?</label>
           <div class="select"><select id="f-planning" name="planning" required aria-describedby="e-planning">
             <option value="">Choose a service</option>
-            <?php foreach ($D['planning_options'] as $k => $o): ?><option value="<?= e($k) ?>"><?= e($o['label']) ?></option><?php endforeach; ?>
+            <?php $plan = (string) ($_GET['plan'] ?? ''); /* set by the Start a project links on the other company pages */ ?>
+            <?php foreach ($D['planning_options'] as $k => $o): ?><option value="<?= e($k) ?>"<?= $plan === $k ? ' selected' : '' ?>><?= e($o['label']) ?></option><?php endforeach; ?>
           </select><?= icon('caret-down') ?></div>
           <p class="f-err" id="e-planning" hidden>Choose what you are planning so the right company replies.</p>
           <p class="f-hint" data-route-hint aria-live="polite"></p>

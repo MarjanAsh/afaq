@@ -55,6 +55,43 @@ function bg_media(string $key, string $prefix, bool $eager = false, bool $lazy =
         . ($lazy ? ' data-lazy-video' : '') . '></video>';
 }
 
+/**
+ * A lazy-loaded content image in AVIF and WebP at 640 and 1280 wide (written by dev/encode-images.sh).
+ * $base is the path under assets/ without the size and extension. Returns '' while the files do not exist,
+ * so a block can be laid out before its picture has been made.
+ */
+function pic(string $base, string $alt, string $sizes, string $class = ''): string
+{
+    $dir = dirname(__DIR__) . '/assets/';
+    if (!is_file($dir . $base . '-1280.webp')) {
+        return '';
+    }
+    $set = fn(string $ext): string => e(asset($base . '-640.' . $ext)) . ' 640w, ' . e(asset($base . '-1280.' . $ext)) . ' 1280w';
+    return '<picture>'
+        . '<source type="image/avif" srcset="' . $set('avif') . '" sizes="' . e($sizes) . '">'
+        . '<img' . ($class !== '' ? ' class="' . e($class) . '"' : '') . ' src="' . e(asset($base . '-1280.webp')) . '" srcset="' . $set('webp') . '" sizes="' . e($sizes) . '"'
+        . ' alt="' . e($alt) . '" width="1280" height="720" loading="lazy" decoding="async">'
+        . '</picture>';
+}
+
+/** An outside link is shown only when it is https and, where given, starts with one of the allowed prefixes. */
+function safe_link(string $url, array $prefixes = []): string
+{
+    $url = trim($url);
+    if ($url === '' || !str_starts_with($url, 'https://') || filter_var($url, FILTER_VALIDATE_URL) === false) {
+        return '';
+    }
+    if ($prefixes) {
+        foreach ($prefixes as $p) {
+            if (str_starts_with($url, $p)) {
+                return $url;
+            }
+        }
+        return '';
+    }
+    return $url;
+}
+
 /** Inline icon from the sprite (Phosphor, light weight). */
 function icon(string $name, string $class = ''): string
 {

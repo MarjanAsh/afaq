@@ -278,7 +278,8 @@
         minA = 84; minI = 52;
         ringA = 36; ringB = 76;
       }
-      const limit = (intent ? intent.offsetTop : vh * 0.7) - 18 - top0;
+      // No project bar in the hero any more: the rail may run down to just above the scroll cue.
+      const limit = (intent ? intent.offsetTop : vh * (phone ? 0.84 : 0.88)) - 18 - top0;
       const total = A + (n - 1) * I + (n - 1) * gap;
       if (total > limit && limit > 0) {
         const f = limit / total;
@@ -1122,7 +1123,35 @@
     }));
   }
 
+  /* ------------------------------------------------------------------ map */
+  function initMap() {
+    // The map is Google's own embed; nothing is requested from Google until the visitor asks for it.
+    $$('[data-map]').forEach((box) => {
+      const btn = $('[data-map-load]', box);
+      if (!btn) return;
+      btn.addEventListener('click', () => {
+        const f = document.createElement('iframe');
+        f.src = box.dataset.map;
+        f.title = box.dataset.mapTitle || 'Map';
+        f.loading = 'lazy';
+        f.referrerPolicy = 'no-referrer-when-downgrade';
+        f.setAttribute('allowfullscreen', '');
+        box.classList.add('is-loaded');
+        box.replaceChildren(f);
+        f.focus({ preventScroll: true });
+      });
+    });
+  }
+
+  /* A link from another company's page names its service in the address (?plan=finance): choose it in the form. */
+  function presetPlan() {
+    let plan = '';
+    try { plan = new URLSearchParams(location.search).get('plan') || ''; } catch (e) { /* old browser: the server already selected it */ }
+    if (plan && (DATA.planning || {})[plan]) store.set({ planning: plan }, 'preset');
+  }
+
   /* ----------------------------------------------------------------- boot */
+  presetPlan();
   initCursor();
   initNav();
   const heroApi = initHero();
@@ -1134,4 +1163,5 @@
   initRecord();
   initForm();
   initAnchors();
+  initMap();
 })();

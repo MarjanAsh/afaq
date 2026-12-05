@@ -42,5 +42,7 @@ $C = $D['companies'];
     <span class="sr-only" data-pause-label>Pause the slideshow</span>
   </button>
 
-<?php require __DIR__ . '/intent-bar.php'; ?>
+  <a class="hero-cue" href="#companies" data-cue>
+    <span>Our businesses</span><span class="hero-cue-icon" aria-hidden="true"><?= icon('arrow-down') ?></span>
+  </a>
 </section>
