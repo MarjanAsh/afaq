@@ -7,14 +7,15 @@ $wantsJson = str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json');
 
 function respond(bool $ok, string $message, array $extra = [], int $code = 200): void
 {
-    global $wantsJson, $SECRET;
+    global $wantsJson, $SECRET, $D;
     if ($wantsJson) {
         http_response_code($code);
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: no-store');
         echo json_encode(array_merge(['ok' => $ok, 'message' => $message, 'token' => form_token($SECRET)], $extra), JSON_UNESCAPED_UNICODE);
     } else {
-        header('Location: ./?' . ($ok ? 'sent=1' : 'error=1') . '#contact', true, 303);
+        // No-JavaScript fallback: back to the page that carries the form.
+        header('Location: ' . $D['contact_slug'] . '?' . ($ok ? 'sent=1' : 'error=1') . '#contact', true, 303);
     }
     exit;
 }

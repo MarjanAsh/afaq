@@ -1,4 +1,4 @@
-/* Aria Seif single page. Vanilla JS, no dependencies. */
+/* Aria Seif Group. Vanilla JS, no dependencies. */
 (() => {
   'use strict';
 
@@ -20,6 +20,59 @@
   const DATA = JSON.parse(($('#site-data') || { textContent: '{}' }).textContent || '{}');
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const navH = () => ($('[data-nav]') ? $('[data-nav]').offsetHeight : 74);
+
+  /* Background footage: one rendition per screen class, WebM (VP9) where it plays and MP4 (H.264) elsewhere.
+     Large desktops get 1440p, laptops and tablets 1080p, phones 720p (a portrait crop when held upright). */
+  const canVideo = () => !reduce() && !saveData;
+  const webm = (() => { const v = document.createElement('video'); return !!v.canPlayType && v.canPlayType('video/webm; codecs="vp9"') !== ''; })();
+  function wanted() {
+    const w = window.innerWidth, h = window.innerHeight;
+    const phone = Math.min(screen.width, screen.height) <= 500 || w <= 640;
+    if (phone) return h > w ? 'portrait' : '720';
+    return w >= 1920 ? '1440' : '1080';
+  }
+  // Of the renditions this video offers (data-sizes), the wanted one, or else the largest that is not bigger than it.
+  function rendition(v) {
+    const have = (v.dataset.sizes || '').split(',').filter(Boolean);
+    if (!have.length) return '';
+    const want = wanted();
+    if (have.includes(want)) return want;
+    const cap = want === 'portrait' ? 720 : +want;
+    const wide = have.filter((r) => r !== 'portrait').map(Number).sort((x, y) => x - y);
+    if (!wide.length) return have[0];
+    const fit = wide.filter((r) => r <= cap);
+    return String(fit.length ? fit[fit.length - 1] : wide[0]);
+  }
+  function loadVideo(v, auto) {
+    if (!v || !canVideo()) return null;
+    if (!v.getAttribute('src')) {
+      const r = rendition(v);
+      if (!r) return null;
+      v.preload = auto ? 'auto' : 'metadata';
+      v.dataset.rendition = r;
+      v.src = `${v.dataset.video}-${r}.${webm ? 'webm' : 'mp4'}?v=${v.dataset.v || 1}`;
+    }
+    return v;
+  }
+  function playVideo(v, auto = true) {
+    if (!loadVideo(v, auto)) return;
+    const p = v.play();
+    if (p && p.catch) p.catch(() => {});
+  }
+  $$('video[data-video]').forEach((v) => v.addEventListener('playing', () => v.classList.add('is-playing')));
+  // A phone turned on its side, or a window dragged across the desktop breakpoint: loaded videos switch rendition.
+  let rdTimer = 0;
+  addEventListener('resize', () => {
+    clearTimeout(rdTimer);
+    rdTimer = setTimeout(() => {
+      $$('video[data-video][src]').forEach((v) => {
+        if (v.dataset.rendition === rendition(v)) return;
+        const wasPlaying = !v.paused;
+        v.classList.remove('is-playing'); v.removeAttribute('src'); v.load();
+        if (wasPlaying) playVideo(v);
+      });
+    }, 400);
+  });
 
   /* Shared state (per tab) */
   const store = (() => {
@@ -181,41 +234,20 @@
     const thumbs = []; $$('[data-thumb]', hero).forEach((b) => { thumbs[+b.dataset.thumb] = b; });
     const rail = $('[data-rail]', hero);
     const ringIn = $('.ring-inner', hero), ringOut = $('.ring-outer', hero);
-    const connector = $('.connector', hero);
-    const caption = $('[data-caption]', hero);
-    const capTitle = $('[data-caption-title]', hero), capDesc = $('[data-caption-desc]', hero);
     const mist = $('[data-mist]', hero);
     const clouds = $('[data-clouds]', hero), cloudsTop = $('[data-clouds-top]', hero);
     const intent = $('[data-intent]', hero);
     const pauseBtn = $('[data-pause]', hero);
-    const companies = DATA.companies || [];
 
     let active = 0, busy = false, timer = 0, kbStart = performance.now(), kbFrom = 1.04;
     let visible = true, userPaused = false, holds = 0;
     let px = 0, py = 0, tpx = 0, tpy = 0;
 
     const videoOf = (i) => $('video', slides[i]);
-    const srcFor = (v) => (mqMobile.matches ? v.dataset.srcM : v.dataset.srcD);
-    const canVideo = () => !reduce() && !saveData;
-    slides.forEach((s) => {
-      const v = $('video', s);
-      v.addEventListener('playing', () => v.classList.add('is-playing'));
-    });
-    function loadVideo(i, auto) {
-      const v = videoOf(i);
-      if (!v || !canVideo()) return null;
-      if (!v.getAttribute('src')) { v.preload = auto ? 'auto' : 'metadata'; v.src = srcFor(v); }
-      return v;
-    }
-    function playVideo(i) {
-      const v = loadVideo(i, true);
-      if (!v) return;
-      const p = v.play();
-      if (p && p.catch) p.catch(() => {});
-    }
-    function pauseVideo(i) { const v = videoOf(i); if (v && !v.paused) v.pause(); }
+    const playSlide = (i) => playVideo(videoOf(i));
+    const pauseSlide = (i) => { const v = videoOf(i); if (v && !v.paused) v.pause(); };
 
-    /* Rail layout: thumbnails top to bottom are slides n-1 ... 0 */
+    /* Rail layout: thumbnails run top to bottom in the companies' own order; the active one is the large one */
     function layout() {
       const vw = document.documentElement.clientWidth || window.innerWidth, vh = hero.clientHeight;
       const short = mqShort.matches, phone = !short && mqMobile.matches;
@@ -225,26 +257,26 @@
       let A, I, gap, cx, top0, minA, minI, ringA, ringB;
       if (phone) {
         // Phones: a slim rail flush with the right gutter, beside the title instead of under it.
-        A = clamp(vw * 0.18, 50, 72); I = clamp(vw * 0.112, 36, 44); gap = clamp(vw * 0.024, 7, 10);
+        A = clamp(vw * 0.215, 62, 88); I = clamp(vw * 0.14, 44, 58); gap = clamp(vw * 0.026, 8, 12);
         cx = vw - gutter - A / 2;
         top0 = navH() + 12;
-        minA = 48; minI = 34;
-        ringA = 12; ringB = 30;
+        minA = 54; minI = 40;
+        ringA = 12; ringB = 28;
       } else if (short) {
         // Landscape phones: sized by the height that is left.
-        A = clamp(vh * 0.21, 56, 88); I = clamp(vh * 0.12, 36, 50); gap = 6;
+        A = clamp(vh * 0.23, 60, 96); I = clamp(vh * 0.14, 40, 56); gap = 6;
         cx = Math.min(vw * 0.855, vw - gutter - A / 2);
         top0 = navH() + 10;
         minA = 50; minI = 34;
-        ringA = 2 * Math.min(vw * 0.05, 26); ringB = 2 * Math.min(vw * 0.108, 60);
+        ringA = 14; ringB = 34;
       } else {
-        A = clamp(Math.min(vw * 0.113, vh * 0.2), 96, 190);
-        I = clamp(Math.min(vw * 0.054, vh * 0.095), 46, 92);
-        gap = Math.max(8, vw * 0.009);
-        cx = vw * 0.855;
-        top0 = navH() + vh * 0.085;
-        minA = 64; minI = 34;
-        ringA = 2 * vw * 0.05; ringB = 2 * vw * 0.108;
+        A = clamp(Math.min(vw * 0.125, vh * 0.215), 108, 260);
+        I = clamp(Math.min(vw * 0.074, vh * 0.125), 66, 156);
+        gap = Math.max(12, vw * 0.011);
+        cx = Math.min(vw * 0.87, vw - gutter - A / 2 - 22);
+        top0 = navH() + vh * 0.06;
+        minA = 84; minI = 52;
+        ringA = 36; ringB = 76;
       }
       const limit = (intent ? intent.offsetTop : vh * 0.7) - 18 - top0;
       const total = A + (n - 1) * I + (n - 1) * gap;
@@ -258,7 +290,7 @@
       hero.style.setProperty('--ring-x', Math.round(cx - (A + ringB) / 2) + 'px');
       let y = top0;
       const rect = [];
-      for (let s = n - 1; s >= 0; s--) {
+      for (let s = 0; s < n; s++) {
         const size = s === active ? A : I;
         rect[s] = { x: cx - size / 2, y, size };
         y += size + gap;
@@ -274,21 +306,8 @@
         el.style.width = d + 'px'; el.style.height = d + 'px';
         el.style.transform = `translate3d(${cx - d / 2}px, ${cy - d / 2}px, 0)`;
       });
-      const cw = Math.max(40, vw * 0.047);
-      const cRight = a.x - vw * 0.008;
-      connector.style.width = cw + 'px';
-      connector.style.left = (cRight - cw) + 'px';
-      connector.style.top = (cy - 1.5) + 'px';
-      const capW = caption.offsetWidth || 340;
-      caption.style.left = (cRight - cw - 16 - capW) + 'px';
-      caption.style.top = (cy - caption.offsetHeight / 2) + 'px';
     }
 
-    function setCaption(i) {
-      const c = companies[i] || {};
-      capTitle.textContent = c.name || '';
-      capDesc.textContent = c.caption || '';
-    }
     function setThumbs(i) {
       thumbs.forEach((b, s) => {
         b.classList.toggle('is-active', s === i);
@@ -313,11 +332,10 @@
       const fromMedia = $('[data-media]', from), toMedia = $('[data-media]', to);
       const fromScale = currentScale();
       const prev = active;
-      playVideo(next);
+      playSlide(next);
       to.classList.add('is-in');
       from.classList.remove('is-active'); from.classList.add('is-out');
       to.removeAttribute('aria-hidden'); from.setAttribute('aria-hidden', 'true');
-      caption.classList.remove('is-on'); connector.classList.remove('is-on');
       active = next;
       setThumbs(next); layout();
       const D = reduce() ? 0 : 1250;
@@ -343,21 +361,16 @@
         from.classList.remove('is-out');
         fromMedia.style.transform = '';
         mist.style.opacity = '0';
-        pauseVideo(prev);
+        pauseSlide(prev);
         kbStart = performance.now(); kbFrom = 1.04;
         busy = false;
         preloadNext();
         schedule();
       };
       requestAnimationFrame(frame);
-      setTimeout(() => {
-        setCaption(next);
-        layout();
-        connector.classList.add('is-on'); caption.classList.add('is-on');
-      }, D ? 650 : 0);
     }
 
-    function preloadNext() { loadVideo((active + 1) % n, false); }
+    function preloadNext() { loadVideo(videoOf((active + 1) % n), false); }
 
     // Thumbnails
     thumbs.forEach((b, s) => b.addEventListener('click', () => go(s)));
@@ -367,7 +380,7 @@
       userPaused = !userPaused;
       pauseBtn.setAttribute('aria-pressed', String(userPaused));
       $('[data-pause-label]', pauseBtn).textContent = userPaused ? 'Play the slideshow' : 'Pause the slideshow';
-      if (userPaused) pauseVideo(active); else if (visible) playVideo(active);
+      if (userPaused) pauseSlide(active); else if (visible) playSlide(active);
       schedule();
     });
     if (reduce()) { userPaused = true; pauseBtn.hidden = true; }
@@ -375,12 +388,12 @@
     // Visibility
     new IntersectionObserver(([en]) => {
       visible = en.isIntersecting;
-      if (visible) { if (!userPaused) playVideo(active); ticker.add(perFrame); }
-      else { pauseVideo(active); ticker.remove(perFrame); }
+      if (visible) { if (!userPaused) playSlide(active); ticker.add(perFrame); }
+      else { pauseSlide(active); ticker.remove(perFrame); }
       schedule();
     }, { threshold: 0.02 }).observe(hero);
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) pauseVideo(active); else if (visible && !userPaused) playVideo(active);
+      if (document.hidden) pauseSlide(active); else if (visible && !userPaused) playSlide(active);
       schedule();
     });
 
@@ -421,22 +434,15 @@
     addEventListener('resize', relayout);
     addEventListener('orientationchange', relayout);
     mqShort.addEventListener('change', relayout);
-    mqMobile.addEventListener('change', () => {
-      slides.forEach((s, i) => { const v = videoOf(i); if (v.getAttribute('src')) { v.removeAttribute('src'); v.classList.remove('is-playing'); v.load(); } });
-      if (visible && !userPaused) playVideo(active);
-    });
-
     // Intro
-    setCaption(0);
     layout();
-    thumbs.forEach((b, s) => { b.style.transitionDelay = `0s, 0s, 0s, 0s, ${0.35 + (n - 1 - s) * 0.14}s`; });
+    thumbs.forEach((b, s) => { b.style.transitionDelay = `0s, 0s, 0s, 0s, ${0.35 + s * 0.14}s`; });
     const startIntro = () => {
       hero.classList.add('is-intro');
       setTimeout(() => {
         thumbs.forEach((b) => { b.style.transitionDelay = ''; });
-        connector.classList.add('is-on'); caption.classList.add('is-on');
       }, reduce() ? 0 : 900);
-      if (!userPaused) playVideo(0);
+      if (!userPaused) playSlide(0);
       setTimeout(preloadNext, 1800);
       schedule();
     };
@@ -665,7 +671,8 @@
 
   function goToContact() {
     const target = $('#contact');
-    if (!target) return;
+    // The form lives on one page; from anywhere else, go there (the bar's choices travel in session storage).
+    if (!target) { if (DATA.contact) location.href = DATA.contact; return; }
     target.scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', block: 'start' });
     const name = $('#f-name');
     setTimeout(() => {
@@ -692,9 +699,7 @@
       entries.forEach((en) => {
         const v = en.target;
         if (en.isIntersecting) {
-          if (reduce() || saveData) return;
-          if (!v.getAttribute('src')) { v.preload = 'auto'; v.src = mqMobile.matches ? v.dataset.srcM : v.dataset.srcD; }
-          const p = v.play(); if (p && p.catch) p.catch(() => {});
+          playVideo(v);
         } else if (!v.paused) v.pause();
       });
     }, { rootMargin: '200px 0px' });
@@ -714,7 +719,6 @@
       it._shade = shade;
       it._video = $('video', it);
     });
-    $$('[data-preset]').forEach((a) => a.addEventListener('click', () => store.set({ planning: a.dataset.preset }, 'preset')));
 
     const cur = new IntersectionObserver((entries) => {
       entries.forEach((en) => en.target.classList.toggle('is-current', en.isIntersecting));
@@ -739,7 +743,7 @@
         const v = it._video;
         if (v && v.getAttribute('src')) {
           if (p > 0.97 && !v.paused) v.pause();
-          else if (p < 0.9 && v.paused && !reduce() && !saveData && it.getBoundingClientRect().top < vh) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); }
+          else if (p < 0.9 && v.paused && canVideo() && it.getBoundingClientRect().top < vh) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); }
         }
       }
     };
@@ -755,6 +759,7 @@
     const keys = Object.keys(mats);
     const detail = $('[data-detail]');
     const countEl = $('[data-request-count]');
+    if (!detail) return; // the materials section is switched off
 
     function syncHearts() {
       const sel = store.get().materials || {};
@@ -978,7 +983,27 @@
 
   /* -------------------------------------------------------------- record */
   function initRecord() {
-    // The outcomes ledger is a static table; nothing to wire.
+    // Figures count up once, as they come into view: "$1.34M" runs 0 to 1.34 with its own prefix, decimals and suffix.
+    const els = $$('[data-count]');
+    if (!els.length || reduce() || !('IntersectionObserver' in window)) return;
+    const run = (el) => {
+      const m = el.textContent.trim().match(/^([^0-9]*)([0-9]+(?:\.[0-9]+)?)(.*)$/);
+      if (!m) return;
+      const [, pre, num, post] = m;
+      const end = parseFloat(num), dec = (num.split('.')[1] || '').length;
+      el.style.minWidth = el.offsetWidth + 'px';
+      const t0 = performance.now(), D = 1300;
+      const step = (now) => {
+        const t = clamp((now - t0) / D, 0, 1);
+        el.textContent = pre + (end * (1 - Math.pow(1 - t, 3))).toFixed(dec) + post;
+        if (t < 1) requestAnimationFrame(step); else { el.textContent = pre + num + post; el.style.minWidth = ''; }
+      };
+      requestAnimationFrame(step);
+    };
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((en) => { if (en.isIntersecting) { io.unobserve(en.target); run(en.target); } });
+    }, { threshold: 0.6 });
+    els.forEach((el) => io.observe(el));
   }
 
   /* ---------------------------------------------------------------- form */
@@ -1090,8 +1115,8 @@
       e.preventDefault();
       window.scrollTo({ top: 0, behavior: reduce() ? 'auto' : 'smooth' });
     }));
-    $$('a[href="#contact"]').forEach((a) => a.addEventListener('click', (e) => {
-      if (document.body.classList.contains('is-detail')) return;
+    $$('a[href$="#contact"]').forEach((a) => a.addEventListener('click', (e) => {
+      if (document.body.classList.contains('is-detail') || !$('#contact')) return; // another page: follow the link
       e.preventDefault();
       goToContact();
     }));

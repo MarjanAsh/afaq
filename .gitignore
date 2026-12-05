@@ -3,3 +3,4 @@ inc/secret.php
 storage/
 node_modules/
 .DS_Store
+media-masters/.work/

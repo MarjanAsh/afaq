@@ -1,9 +1,11 @@
-# Aria Seif site (Hostinger / LiteSpeed, Apache syntax)
+# Aria Seif Group site (Hostinger / LiteSpeed, Apache syntax)
 
 Options -Indexes
 DirectoryIndex index.php
 AddDefaultCharset UTF-8
 AddType video/mp4 .mp4
+AddType video/webm .webm
+AddType image/avif .avif
 AddType image/webp .webp
 AddType image/svg+xml .svg
 AddType font/woff2 .woff2
@@ -18,9 +20,14 @@ AddType font/woff2 .woff2
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
   # Never serve internals, dotfiles, notes or archives
-  RewriteRule ^(inc|storage)(/|$) - [F,L]
+  RewriteRule ^(inc|sections|storage)(/|$) - [F,L]
   RewriteRule (^|/)\. - [F,L]
   RewriteRule \.(md|log|jsonl|zip|tar|gz|sh|py|bak|sql)$ - [F,L,NC]
+
+  # Clean page URLs. A trailing slash would break the relative asset paths, so it is removed.
+  RewriteRule ^(aria-seif-group|american-alliance-construction|american-direct-lender|luxury-houses|founder)/$ /$1 [L,R=301]
+  RewriteRule ^(aria-seif-group|american-alliance-construction|american-direct-lender|luxury-houses)$ company.php?c=$1 [L,QSA]
+  RewriteRule ^founder$ founder.php [L]
 </IfModule>
 
 <IfModule mod_headers.c>
@@ -32,7 +39,7 @@ AddType font/woff2 .woff2
   Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
 
   # Long cache for versioned assets (URLs carry ?v=filemtime)
-  <FilesMatch "\.(css|js|woff2|webp|jpg|png|svg|mp4)$">
+  <FilesMatch "\.(css|js|woff2|webp|avif|jpg|png|svg|mp4|webm)$">
     Header set Cache-Control "public, max-age=31536000, immutable"
   </FilesMatch>
   <FilesMatch "\.php$">
@@ -54,6 +61,8 @@ AddType font/woff2 .woff2
   ExpiresByType image/svg+xml "access plus 1 year"
   ExpiresByType font/woff2 "access plus 1 year"
   ExpiresByType video/mp4 "access plus 1 year"
+  ExpiresByType video/webm "access plus 1 year"
+  ExpiresByType image/avif "access plus 1 year"
 </IfModule>
 
 <FilesMatch "\.(txt)$">

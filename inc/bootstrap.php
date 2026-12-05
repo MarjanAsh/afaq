@@ -18,6 +18,43 @@ function asset(string $path): string
     return 'assets/' . ltrim($path, '/') . '?v=' . $v;
 }
 
+/** Link to a page from any page; every page sits at the site root. '' is the homepage. */
+function url(string $slug = '', string $hash = ''): string
+{
+    return ($slug === '' ? './' : $slug) . ($hash !== '' ? '#' . $hash : '');
+}
+
+/**
+ * Background footage for a section: an AVIF/WebP poster (portrait crop on phones) under a video
+ * that site.js fills in with the right rendition (1440p, 1080p or 720p; WebM or MP4) once the
+ * section is on screen. $lazy leaves loading to the shared observer; the hero drives its own.
+ */
+function bg_media(string $key, string $prefix, bool $eager = false, bool $lazy = true): string
+{
+    $img = 'images/posters/' . $key;
+    $dir = dirname(__DIR__) . '/assets/videos/';
+    // Only renditions that exist are offered; the script picks the best fit for the screen (see rendition() in site.js).
+    $sizes = [];
+    $ver = 1;
+    foreach (['portrait', '720', '1080', '1440'] as $r) {
+        $f = $dir . $key . '-' . $r . '.mp4';
+        if (is_file($f)) {
+            $sizes[] = $r;
+            $ver = max($ver, (int) filemtime($f));
+        }
+    }
+    return '<picture>'
+        . '<source media="(max-width: 640px)" type="image/avif" srcset="' . e(asset($img . '-m.avif')) . '">'
+        . '<source media="(max-width: 640px)" srcset="' . e(asset($img . '-m.webp')) . '">'
+        . '<source type="image/avif" srcset="' . e(asset($img . '.avif')) . '">'
+        . '<img class="' . e($prefix) . '-poster bg-poster" src="' . e(asset($img . '.webp')) . '" alt="" width="1920" height="1080" decoding="async"'
+        . ($eager ? ' fetchpriority="high"' : ' loading="lazy"') . '>'
+        . '</picture>'
+        . '<video class="' . e($prefix) . '-video bg-video" muted playsinline loop preload="none" tabindex="-1" aria-hidden="true"'
+        . ' data-video="assets/videos/' . e($key) . '" data-sizes="' . e(implode(',', $sizes)) . '" data-v="' . e((string) $ver) . '"'
+        . ($lazy ? ' data-lazy-video' : '') . '></video>';
+}
+
 /** Inline icon from the sprite (Phosphor, light weight). */
 function icon(string $name, string $class = ''): string
 {
