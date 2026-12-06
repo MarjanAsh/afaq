@@ -27,6 +27,8 @@ header('Content-Type: text/html; charset=utf-8');
 <link rel="apple-touch-icon" href="<?= e(asset('images/brand/apple-touch-icon.png')) ?>">
 <link rel="preload" href="assets/fonts/urbanist-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/urbanist-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/urbanist-300.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/urbanist-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/gilda-display-400.woff2" as="font" type="font/woff2" crossorigin>
 <?php if (!empty($PAGE['preload'])): ?>
 <link rel="preload" href="<?= e(asset('images/posters/' . $PAGE['preload'] . '.avif')) ?>" as="image" type="image/avif" media="(min-width: 641px)" fetchpriority="high">

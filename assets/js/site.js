@@ -43,8 +43,19 @@
     const fit = wide.filter((r) => r <= cap);
     return String(fit.length ? fit[fit.length - 1] : wide[0]);
   }
+  /* Footage waits until the first view has painted (the posters are already on screen), so the first moments
+     of the connection go to the page itself. Videos asked for before that start as soon as it is released. */
+  let footageOk = false;
+  const waiting = new Set(), onFootage = [];
+  function releaseFootage() {
+    if (footageOk) return;
+    footageOk = true;
+    onFootage.splice(0).forEach((fn) => fn());
+    waiting.forEach((v) => playVideo(v));
+    waiting.clear();
+  }
   function loadVideo(v, auto) {
-    if (!v || !canVideo()) return null;
+    if (!v || !canVideo() || !footageOk) return null;
     if (!v.getAttribute('src')) {
       const r = rendition(v);
       if (!r) return null;
@@ -55,6 +66,7 @@
     return v;
   }
   function playVideo(v, auto = true) {
+    if (!footageOk) { if (v && canVideo()) waiting.add(v); return; }
     if (!loadVideo(v, auto)) return;
     const p = v.play();
     if (p && p.catch) p.catch(() => {});
@@ -244,8 +256,14 @@
     let px = 0, py = 0, tpx = 0, tpy = 0;
 
     const videoOf = (i) => $('video', slides[i]);
-    const playSlide = (i) => playVideo(videoOf(i));
-    const pauseSlide = (i) => { const v = videoOf(i); if (v && !v.paused) v.pause(); };
+    // The posters of the slides behind are fetched with the footage, after the first view has painted.
+    const showPoster = (i) => {
+      $$('[data-srcset]', slides[i]).forEach((el) => { el.srcset = el.dataset.srcset; el.removeAttribute('data-srcset'); });
+      $$('img[data-src]', slides[i]).forEach((el) => { el.src = el.dataset.src; el.removeAttribute('data-src'); });
+    };
+    const playSlide = (i) => { showPoster(i); playVideo(videoOf(i)); };
+    const pauseSlide = (i) => { const v = videoOf(i); waiting.delete(v); if (v && !v.paused) v.pause(); };
+    onFootage.push(() => slides.forEach((_, i) => showPoster(i)));
 
     /* Rail layout: thumbnails run top to bottom in the companies' own order; the active one is the large one */
     function layout() {
@@ -317,9 +335,13 @@
     }
 
     function autoplayOn() { return !userPaused && !reduce() && visible && holds === 0 && !document.hidden; }
+    // The next slide's footage is fetched shortly before its turn, not as soon as the page opens.
+    let warm = 0;
     function schedule() {
-      clearTimeout(timer);
-      if (autoplayOn()) timer = setTimeout(() => go((active + 1) % n), 5200);
+      clearTimeout(timer); clearTimeout(warm);
+      if (!autoplayOn()) return;
+      timer = setTimeout(() => go((active + 1) % n), 5200);
+      warm = setTimeout(preloadNext, 3400);
     }
     function hold(on) { holds = Math.max(0, holds + (on ? 1 : -1)); schedule(); }
 
@@ -328,7 +350,8 @@
     function go(next) {
       if (busy || next === active || next < 0 || next >= n) return;
       busy = true;
-      clearTimeout(timer);
+      clearTimeout(timer); clearTimeout(warm);
+      releaseFootage();
       const from = slides[active], to = slides[next];
       const fromMedia = $('[data-media]', from), toMedia = $('[data-media]', to);
       const fromScale = currentScale();
@@ -365,16 +388,20 @@
         pauseSlide(prev);
         kbStart = performance.now(); kbFrom = 1.04;
         busy = false;
-        preloadNext();
         schedule();
       };
       requestAnimationFrame(frame);
     }
 
-    function preloadNext() { loadVideo(videoOf((active + 1) % n), false); }
+    function preloadNext() { if (!footageOk) return; const i = (active + 1) % n; showPoster(i); loadVideo(videoOf(i), false); }
 
     // Thumbnails
-    thumbs.forEach((b, s) => b.addEventListener('click', () => go(s)));
+    thumbs.forEach((b, s) => {
+      b.addEventListener('click', () => go(s));
+      const ready = () => { showPoster(s); loadVideo(videoOf(s), false); };
+      b.addEventListener('pointerenter', ready);
+      b.addEventListener('focus', ready);
+    });
 
     // Pause / play
     pauseBtn.addEventListener('click', () => {
@@ -444,7 +471,6 @@
         thumbs.forEach((b) => { b.style.transitionDelay = ''; });
       }, reduce() ? 0 : 900);
       if (!userPaused) playSlide(0);
-      setTimeout(preloadNext, 1800);
       schedule();
     };
     setTimeout(startIntro, reduce() ? 0 : 250);
@@ -701,7 +727,7 @@
         const v = en.target;
         if (en.isIntersecting) {
           playVideo(v);
-        } else if (!v.paused) v.pause();
+        } else { waiting.delete(v); if (!v.paused) v.pause(); }
       });
     }, { rootMargin: '200px 0px' });
     vids.forEach((v) => io.observe(v));
@@ -1264,4 +1290,9 @@
   initAnchors();
   initMap();
   initGroupCard();
+
+  // Release the footage once the page has loaded and had a moment to paint; never later than six seconds in.
+  const afterLoad = () => setTimeout(releaseFootage, 400);
+  if (document.readyState === 'complete') afterLoad(); else addEventListener('load', afterLoad, { once: true });
+  setTimeout(releaseFootage, 6000);
 })();

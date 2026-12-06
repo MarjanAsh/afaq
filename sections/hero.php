@@ -10,7 +10,7 @@ $C = $D['companies'];
   <div class="slides" data-slides>
     <?php foreach ($C as $i => $c): ?>
     <div class="slide<?= $i === 0 ? ' is-active' : '' ?>" data-slide="<?= $i ?>" role="group" aria-roledescription="slide" aria-label="<?= $i + 1 ?> of <?= count($C) ?>: <?= e($c['name']) ?>"<?= $i ? ' aria-hidden="true"' : '' ?>>
-      <div class="slide-media" data-media><?= bg_media($c['video'], 'slide', $i === 0, false) ?></div>
+      <div class="slide-media" data-media><?= bg_media($c['video'], 'slide', $i === 0, false, $i > 0) ?></div>
       <div class="slide-tint" aria-hidden="true"></div>
       <div class="slide-copy">
         <p class="slide-verb"><span class="slide-num"><?= sprintf('%02d', $i + 1) ?></span><span class="slide-rule" aria-hidden="true"></span><span><?= e($c['verb']) ?></span></p>
@@ -31,7 +31,8 @@ $C = $D['companies'];
     <span class="ring ring-outer" aria-hidden="true"></span>
     <?php foreach ($C as $s => $c): ?>
     <button class="thumb<?= $s === 0 ? ' is-active' : '' ?>" type="button" data-thumb="<?= $s ?>" aria-pressed="<?= $s === 0 ? 'true' : 'false' ?>" aria-label="Show <?= e($c['name']) ?>">
-      <img src="<?= e(asset('images/posters/' . $c['video'] . '-thumb.webp')) ?>" alt="" width="400" height="400">
+      <?php $th = 'images/posters/' . $c['video'] . '-thumb'; ?>
+      <img src="<?= e(asset($th . '.webp')) ?>"<?php if (is_file(dirname(__DIR__) . '/assets/' . $th . '-240.webp')): ?> srcset="<?= e(asset($th . '-240.webp')) ?> 240w, <?= e(asset($th . '.webp')) ?> 360w" sizes="(max-width: 640px) 80px, 260px"<?php endif; ?> alt="" width="400" height="400" decoding="async" fetchpriority="low">
       <span class="thumb-label" aria-hidden="true"><?= e($c['name']) ?></span>
     </button>
     <?php endforeach; ?>

@@ -81,11 +81,16 @@ and must not gain a chip, a number or a network mark.
 ```bash
 dev/encode-images.sh           # every picture in the manifest
 dev/encode-images.sh build     # one company
+dev/encode-images.sh build g3  # one picture
 ```
 
 Pictures are stills from the generated clips in `media-masters/stills/`; `manifest.tsv` there says which clip
 and which second each one comes from. The script writes AVIF and WebP at 640 and 1280 wide into
 `assets/images/companies/<key>/`. A service card without a picture falls back to its icon.
+
+`s1` to `s6` sit on the service cards. `g1` to `g3` are the picture band near the foot of the company page
+(`sections/company/gallery.php`, at most three); each needs its description in the company's `gallery` list
+in `inc/data.php`, in the same order. A picture without a file is left out.
 
 ## Local preview
 
@@ -114,6 +119,15 @@ Videos load when their section scrolls into view, pause when it leaves, and neve
 `prefers-reduced-motion` or data saver (the poster stays). See `media-masters/README.md` for what the
 masters are and why there is no 1440 rendition yet.
 
+Sizes: each rendition has a bitrate ceiling in `dev/encode-media.sh` (WebM / MP4, kbps: phone 800 / 900,
+720 at 1000 / 1100, 1080 at 1600 / 1800). Busy clips are encoded in two passes to that ceiling; calm clips
+stay well under it. An 8 second loop at 1600 kbps is about 1.6 MB.
+
+First view: no footage is requested until the page has loaded and painted (`releaseFootage()` in
+`assets/js/site.js`), and the posters of the hero slides that are not on screen wait for the same moment
+(`bg_media(..., $defer)`). The next hero slide's video is fetched about two seconds before its turn. The
+hero thumbnails have a 240px copy for phones (`<key>-thumb-240.webp`).
+
 ## Deploying
 
 Upload everything except `dev/`, `docs/`, `media-masters/`, `.gitignore` and `inc/config.example.php`.
@@ -140,6 +154,7 @@ or against any address given in `BASE`:
 node dev/checks/flow.js       # navigation, forms and behaviour (19)
 node dev/checks/flow2.js      # project bar and company pages (29)
 node dev/checks/card.js       # the group card (43)
+node dev/checks/gallery.js    # the picture band on the four company pages (8)
 node dev/checks/weight.js     # bytes transferred per screen size
 node dev/checks/cardshot.js 1440 900 out   # pictures of the card at steps of the scroll
 ```
