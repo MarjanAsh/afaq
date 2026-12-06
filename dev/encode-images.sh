@@ -3,6 +3,7 @@
 #
 #   dev/encode-images.sh            every line of the manifest
 #   dev/encode-images.sh build      only one company
+#   dev/encode-images.sh build g3   only one picture
 #
 # media-masters/stills/manifest.tsv has one picture per line, tab-separated:
 #   company   name   clip (without .mp4)   time in seconds
@@ -12,11 +13,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 SRC=media-masters/stills
 only="${1:-}"
+one="${2:-}"
 
 while IFS=$'\t' read -r company name clip at; do
   [ -z "$company" ] && continue
   case "$company" in \#*) continue ;; esac
   [ -n "$only" ] && [ "$only" != "$company" ] && continue
+  [ -n "$one" ] && [ "$one" != "$name" ] && continue
   out="assets/images/companies/$company"
   mkdir -p "$out" "$SRC/.work"
   frame="$SRC/.work/$company-$name.png"
