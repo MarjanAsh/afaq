@@ -155,6 +155,7 @@ node dev/checks/flow.js       # navigation, forms and behaviour (19)
 node dev/checks/flow2.js      # project bar and company pages (29)
 node dev/checks/card.js       # the group card (43)
 node dev/checks/gallery.js    # the picture band on the four company pages (8)
+node dev/checks/hero.js       # the hero holds its footage until the page has loaded (16)
 node dev/checks/weight.js     # bytes transferred per screen size
 node dev/checks/cardshot.js 1440 900 out   # pictures of the card at steps of the scroll
 ```
