@@ -30,6 +30,7 @@ const slideState = (page) => page.evaluate(() => [...document.querySelectorAll('
   for (const [w, h] of [[1440, 900], [390, 780]]) {
     const { ctx, page, log } = await open(browser, w, h);
     await page.goto(base + '/', { waitUntil: 'commit' });
+    await page.waitForSelector('[data-slide]:nth-of-type(4) img', { state: 'attached' });
     await page.waitForTimeout(300);
     const early = await slideState(page);
     ok(`${w}: first poster is in the page from the start; the slides behind have not asked for theirs`, early[0].poster !== undefined && !early[0].pending && early.slice(1).every((s) => s.pending), early.map((s) => s.pending));
