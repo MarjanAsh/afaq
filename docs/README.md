@@ -43,8 +43,15 @@ Company order, names, one-line descriptions and slugs live in `inc/data.php` (`c
 `contact_slug` in the same file names the page that carries the form; every "Start a project" link goes there.
 `show_materials` switches the international materials section back on.
 
-The project bar (Your project / City / Start / Budget) sits in the American Alliance Construction chapter
-of the homepage and in that company's page hero. It is no longer in the homepage hero.
+The project bar (Your project / City / Start / Budget) sits in the American Alliance Construction page hero.
+It is no longer on the homepage: `show_chapter_bar` in `inc/data.php` switches it back on inside that
+company's chapter. The list beside the first chapter is that company's `points` (its design services);
+its `lifecycle` is the A-to-Z section on the company page.
+
+Hero fog: the cloud bank and the dark fade at the foot of the hero show only under the copy. `layout()` in
+`assets/js/site.js` measures the lowest line of text or button on any slide and sets `--fog-cut` and
+`--fade-cut`; the masks on `.clouds` and `.hero-fade` in `assets/css/site.css` read them. The boxes do not
+move, so nothing shifts when the fonts arrive.
 "Start a project" on the other three company pages opens the form with their service chosen (`?plan=<key>`).
 
 ## Company pages
@@ -151,11 +158,11 @@ Last deployed commit: `de2968b` (round 4: lighter footage, loading order, three 
 or against any address given in `BASE`:
 
 ```
-node dev/checks/flow.js       # navigation, forms and behaviour (19)
-node dev/checks/flow2.js      # project bar and company pages (29)
+node dev/checks/flow.js       # navigation, forms and behaviour (20)
+node dev/checks/flow2.js      # project bar, first chapter's points and company pages (31)
 node dev/checks/card.js       # the group card (43)
 node dev/checks/gallery.js    # the picture band on the four company pages (8)
-node dev/checks/hero.js       # the hero holds its footage until the page has loaded (16)
+node dev/checks/hero.js       # footage waits for the page; fog stays under the copy and the button (34)
 node dev/checks/weight.js     # bytes transferred per screen size
 node dev/checks/cardshot.js 1440 900 out   # pictures of the card at steps of the scroll
 ```

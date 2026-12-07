@@ -33,6 +33,9 @@ return [
     // The page that carries the project bar and the Start a project form.
     'contact_slug' => 'american-alliance-construction',
 
+    // The project bar inside that company's chapter on the homepage (client, Dec 2026: hide it there; the company page keeps its own).
+    'show_chapter_bar' => false,
+
     // The four companies, in the order the client set (Dec 2026). 'deals' is the client's own one-line description.
     'companies' => [
         [
@@ -45,6 +48,8 @@ return [
             'tags'     => ['Real Estate Investment Consulting', 'Interior & Exterior Design', 'Property Advisory'],
             'text'     => 'The company takes an A-to-Z approach, guiding clients through the complete property lifecycle and helping them make smarter property decisions.',
             'lifecycle'=> ['Find and purchase the property', 'Evaluate the investment', 'Plan improvements', 'Coordinate design and construction', 'Prepare the property for sale'],
+            // Beside the homepage chapter: the design side of the client's own service list (client, Dec 2026: match "Luxury interiors and design").
+            'points'   => ['Luxury interior design', 'Exterior architectural concepts', 'Custom material selection', 'Renovation planning', 'Resale preparation'],
             'list'     => ['Investment strategy', 'Property acquisition consulting', 'Luxury interior design', 'Exterior architectural concepts', 'Custom material selection', 'Renovation planning and resale preparation'],
             'list_label' => 'Services',
             'licence'  => 'Consulting, design and property advisory',

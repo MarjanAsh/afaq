@@ -325,6 +325,18 @@
         el.style.width = d + 'px'; el.style.height = d + 'px';
         el.style.transform = `translate3d(${cx - d / 2}px, ${cy - d / 2}px, 0)`;
       });
+      // The cloud bank and the dark fade show only under the lowest line of copy on any slide, so the text and the button stay clear.
+      let low = 0;
+      slides.forEach((s) => {
+        const copy = $('.slide-copy', s);
+        if (copy) Array.from(copy.children).forEach((el) => { if (el.offsetHeight) low = Math.max(low, copy.offsetTop + el.offsetTop + el.offsetHeight); });
+      });
+      if (low) {
+        // Offsets inside the two boxes (.clouds starts 28% down the hero, .hero-fade 54% down); see the masks in site.css.
+        low += 8;
+        hero.style.setProperty('--fog-cut', Math.round(clamp(low - vh * 0.28, 0, vh * 0.78 * 0.74)) + 'px');
+        hero.style.setProperty('--fade-cut', Math.round(clamp(low - vh * 0.54, 0, vh * 0.46 * 0.7)) + 'px');
+      }
     }
 
     function setThumbs(i) {

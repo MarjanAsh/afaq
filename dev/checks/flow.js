@@ -45,7 +45,10 @@ const log = (ok, msg) => console.log((ok ? 'PASS ' : 'FAIL ') + msg);
   // nav
   const navLinks = await page.evaluate(() => Array.from(document.querySelectorAll('.nav a, .nav button')).map((a) => a.textContent.trim().replace(/\s+/g, ' ')).filter(Boolean).join(' | '));
   log(!/Materials|Track record/i.test(navLinks), 'nav: ' + navLinks);
-  // intent bar -> AAC form
+  // project bar -> AAC form (the bar is on the AAC page only; the homepage chapter no longer carries one)
+  log(await page.evaluate(() => document.querySelectorAll('[data-intent]').length) === 0, 'homepage has no project bar');
+  await page.goto(base + '/american-alliance-construction');
+  await page.waitForTimeout(1500);
   await page.click('[data-intent] [data-field="planning"], [data-intent] button >> nth=0').catch(() => {});
   await page.waitForTimeout(500);
   const opt = await page.$('[data-intent] [data-option], [data-intent] [role="option"]');

@@ -61,6 +61,45 @@ const slideState = (page) => page.evaluate(() => [...document.querySelectorAll('
     await ctx.close();
   }
 
+  // The cloud bank and the dark fade start under the copy on every slide, and the button keeps its own colour.
+  for (const [w, h] of [[1366, 768], [1920, 1080], [390, 780]]) {
+    const { ctx, page } = await open(browser, w, h);
+    await page.addInitScript(() => { window.__shift = 0; new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (!e.hadRecentInput) window.__shift += e.value; })).observe({ type: 'layout-shift', buffered: true }); });
+    await page.goto(base + '/');
+    await page.waitForTimeout(2400);
+    const shift = await page.evaluate(() => window.__shift);
+    ok(`${w}: nothing shifts while the hero settles`, shift < 0.01, +shift.toFixed(4));
+    const probe = await ctx.newPage();
+    let worst = null, low = 0;
+    for (let i = 0; i < 4; i++) {
+      if (i) { await page.click(`[data-thumb="${i}"]`); await page.waitForTimeout(2000); }
+      const g = await page.evaluate(() => {
+        const box = (q) => { const e = document.querySelector(q); const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, shown: r.height > 0 }; };
+        const cta = box('.slide.is-active .slide-cta'), desc = box('.slide.is-active .slide-desc');
+        const cut = (name) => parseFloat(getComputedStyle(document.querySelector('[data-hero]')).getPropertyValue(name)) || 0;
+        return { copy: Math.round(Math.max(desc.bottom, cta.shown ? cta.bottom : 0)), cta, fog: Math.round(box('.clouds').top + cut('--fog-cut')), fade: Math.round(box('.hero-fade').top + cut('--fade-cut')),
+          own: getComputedStyle(document.querySelector('.slide.is-active .slide-cta')).backgroundColor.match(/\d+/g).slice(0, 3).map(Number) };
+      });
+      low = Math.max(low, g.copy);
+      if (!worst || Math.min(g.fog, g.fade) - g.copy < worst.gap) worst = { slide: i + 1, gap: Math.min(g.fog, g.fade) - g.copy, copy: g.copy, fog: g.fog, fade: g.fade };
+      if (g.cta.shown) {
+        // A strip along the button's lower edge, where the fog would reach first, read back from a real screenshot.
+        const shot = await page.screenshot({ type: 'png', clip: { x: Math.round(g.cta.left) + 30, y: Math.round(g.cta.bottom) - 7, width: 12, height: 3 } });
+        const px = await probe.evaluate(async (b64) => {
+          const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
+          const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+          const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+          const d = x.getImageData(0, 0, c.width, c.height).data; const sum = [0, 0, 0];
+          for (let k = 0; k < d.length; k += 4) { sum[0] += d[k]; sum[1] += d[k + 1]; sum[2] += d[k + 2]; }
+          return sum.map((v) => Math.round(v / (d.length / 4)));
+        }, shot.toString('base64'));
+        ok(`${w}: slide ${i + 1} button shows its own colour, nothing laid over it`, px.every((v, k) => Math.abs(v - g.own[k]) <= 3), [px, g.own]);
+      }
+    }
+    ok(`${w}: fog and fade start under the copy on every slide`, worst.gap >= 0, worst);
+    await ctx.close();
+  }
+
   for (const [label, opts] of [['reduced motion', { reducedMotion: 'reduce' }]]) {
     const { ctx, page, log } = await open(browser, 1440, 900, opts);
     await page.goto(base + '/');
