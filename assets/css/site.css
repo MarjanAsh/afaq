@@ -197,6 +197,55 @@ html.is-rec .cursor.is-down { width: 62px; height: 62px; margin: -31px 0 0 -31px
   --m: linear-gradient(to bottom, transparent 0, transparent var(--fade-cut, 17%), #000 calc(var(--fade-cut, 17%) + 22%)); -webkit-mask-image: var(--m); mask-image: var(--m);
   background: linear-gradient(to bottom, rgba(11, 12, 13, 0) 0%, rgba(11, 12, 13, .45) 45%, rgba(11, 12, 13, .92) 82%, #0b0c0d 100%); }
 
+/* Explore menu: opens from the hero button and sits above the fog. Placed by site.js (left/top). */
+.explore-menu { position: absolute; z-index: 11; top: 0; left: 0; width: min(264px, calc(100vw - 2 * var(--pad))); padding: 6px; display: grid; gap: 2px;
+  background: rgba(20, 22, 25, .96); border: 1px solid var(--line-2); border-radius: var(--r-tile); box-shadow: 0 24px 60px rgba(0, 0, 0, .5);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); transform-origin: 28px 0; animation: explore-in .28s var(--out) both; }
+.explore-menu[hidden], .explore-social[hidden] { display: none; }
+@keyframes explore-in { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: none; } }
+.explore-item { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 48px; padding: 0 14px; border-radius: 10px;
+  color: var(--text); font-size: 16px; font-weight: 500; text-align: left; text-decoration: none; white-space: nowrap; transition: background .25s var(--out); }
+.explore-item:hover, .explore-item[aria-expanded="true"] { background: rgba(236, 233, 227, .07); }
+.explore-item .i { flex: none; width: 18px; height: 18px; transition: transform .35s var(--out); }
+a.explore-item:hover .i { animation: nudge 1.2s var(--ease) infinite; }
+button.explore-item[aria-expanded="true"] .i { transform: rotate(180deg); }
+.explore-social { display: grid; gap: 2px; margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--line); }
+.explore-social li { animation: explore-in .34s var(--out) both; animation-delay: calc(var(--n) * 55ms); }
+.explore-social li > * { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 4px 14px; border-radius: 10px; color: var(--text); font-size: 15.5px; text-decoration: none; transition: background .25s var(--out); }
+.explore-social .i { flex: none; width: 21px; height: 21px; transition: transform .4s var(--out); }
+.explore-net { display: grid; line-height: 1.2; }
+.explore-net small { margin-top: 2px; font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
+.explore-social a:hover { background: rgba(236, 233, 227, .07); }
+.explore-social a:hover .i { transform: scale(1.14) rotate(-6deg); }
+.explore-social .is-soon { color: var(--text-2); cursor: default; }
+.explore-social .is-soon .i { opacity: .6; }
+.slide-cta[aria-expanded="true"] > .i:last-child { transform: rotate(90deg); }
+@media (min-width: 641px) and (min-height: 501px) {
+  /* Wider screens: the two choices side by side and the accounts in one row, so the menu stays clear of the foot of the hero. */
+  .explore-menu { width: min(452px, calc(100vw - 2 * var(--pad))); grid-template-columns: 1fr 1fr; }
+  .explore-social { grid-column: 1 / -1; grid-template-columns: repeat(4, 1fr); }
+  .explore-social li > * { flex-direction: column; justify-content: center; gap: 7px; min-height: 78px; padding: 8px 4px; font-size: 14px; text-align: center; }
+  .explore-net { justify-items: center; }
+  .explore-net small { font-size: 10px; letter-spacing: .08em; }
+}
+@media (max-width: 640px) and (max-height: 700px) {
+  /* Short phones: tighter rows, so the menu ends above the foot of the hero. */
+  .explore-item { min-height: 42px; }
+  .explore-social li > * { min-height: 40px; padding-top: 2px; padding-bottom: 2px; }
+}
+@media (min-width: 2200px) {
+  .explore-menu { width: 620px; padding: 8px; }
+  .explore-item { min-height: 62px; padding: 0 20px; font-size: 20px; }
+  .explore-item .i { width: 22px; height: 22px; }
+  .explore-social li > * { min-height: 104px; gap: 10px; font-size: 18px; }
+  .explore-social .i { width: 27px; height: 27px; }
+  .explore-net small { font-size: 12.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .explore-menu, .explore-social li { animation: none; }
+  a.explore-item:hover .i { animation: none; }
+}
+
 /* Rail: thumbnails on concentric rings */
 .rail { position: absolute; inset: 0; z-index: 9; pointer-events: none; will-change: transform, opacity; }
 .no-js .rail { display: none; }

@@ -16,7 +16,7 @@ $C = $D['companies'];
         <p class="slide-verb"><span class="slide-num"><?= sprintf('%02d', $i + 1) ?></span><span class="slide-rule" aria-hidden="true"></span><span><?= e($c['verb']) ?></span></p>
         <h2 class="slide-name<?= strlen($c['name']) > 18 ? ' is-long' : '' ?>"><?= e($c['name']) ?></h2>
         <p class="slide-desc"><?= e($c['caption']) ?></p>
-        <a class="btn btn-primary slide-cta" href="<?= e(url($c['slug'])) ?>"><span>Explore<span class="sr-only"> <?= e($c['name']) ?></span></span><?= icon('arrow-right') ?></a>
+        <a class="btn btn-primary slide-cta" href="<?= e(url($c['slug'])) ?>" data-explore-btn="<?= $i ?>"><span>Explore<span class="sr-only"> <?= e($c['name']) ?></span></span><?= icon('arrow-right') ?></a>
       </div>
     </div>
     <?php endforeach; ?>
@@ -37,6 +37,26 @@ $C = $D['companies'];
     </button>
     <?php endforeach; ?>
   </div>
+
+  <?php
+  /*
+   * Explore menu (client, Dec 2026): the button offers the company's page or its social accounts instead of leaving at once.
+   * One per company, outside the slides so it sits above the fog. Links come from the company's 'contact' entry in
+   * inc/data.php; an account without a link shows as "Coming soon" and becomes a link as soon as its address is filled in.
+   * Without JavaScript the menus stay hidden and Explore is a plain link to the company's page.
+   */
+  $nets = ['instagram' => ['Instagram', 'instagram-logo'], 'facebook' => ['Facebook', 'facebook-logo'], 'tiktok' => ['TikTok', 'tiktok-logo'], 'google_business' => ['Google Business', 'google-logo']];
+  foreach ($C as $i => $c): ?>
+  <div class="explore-menu" id="explore-<?= $i ?>" data-explore="<?= $i ?>" hidden>
+    <a class="explore-item" href="<?= e(url($c['slug'])) ?>"><span>Explore the company<span class="sr-only">: <?= e($c['name']) ?></span></span><?= icon('arrow-right') ?></a>
+    <button class="explore-item" type="button" aria-expanded="false" aria-controls="explore-social-<?= $i ?>" data-explore-social><span>Explore social media</span><?= icon('caret-down') ?></button>
+    <ul class="explore-social" id="explore-social-<?= $i ?>" aria-label="<?= e($c['name']) ?> on social media" hidden>
+      <?php $n = 0; foreach ($nets as $k => [$label, $glyph]): $u = safe_link((string) ($c['contact'][$k] ?? '')); ?>
+      <li style="--n: <?= $n++ ?>"><?php if ($u !== ''): ?><a href="<?= e($u) ?>" target="_blank" rel="noopener noreferrer"><?= icon($glyph) ?><span class="explore-net"><?= e($label) ?><span class="sr-only"> (opens in a new tab)</span></span></a><?php else: ?><span class="is-soon"><?= icon($glyph) ?><span class="explore-net"><?= e($label) ?><small>Coming soon</small></span></span><?php endif; ?></li>
+      <?php endforeach; ?>
+    </ul>
+  </div>
+  <?php endforeach; ?>
 
   <button class="hero-pause" type="button" data-pause aria-pressed="false">
     <span class="hero-pause-icon" aria-hidden="true"><?= icon('pause', 'i-pause') ?><?= icon('play', 'i-play') ?></span>

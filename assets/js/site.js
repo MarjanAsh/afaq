@@ -337,6 +337,7 @@
         hero.style.setProperty('--fog-cut', Math.round(clamp(low - vh * 0.28, 0, vh * 0.78 * 0.74)) + 'px');
         hero.style.setProperty('--fade-cut', Math.round(clamp(low - vh * 0.54, 0, vh * 0.46 * 0.7)) + 'px');
       }
+      placeMenu();
     }
 
     function setThumbs(i) {
@@ -361,6 +362,7 @@
 
     function go(next) {
       if (busy || next === active || next < 0 || next >= n) return;
+      closeMenu();
       busy = true;
       clearTimeout(timer); clearTimeout(warm);
       releaseFootage();
@@ -407,6 +409,77 @@
 
     function preloadNext() { if (!footageOk) return; const i = (active + 1) % n; showPoster(i); loadVideo(videoOf(i), false); }
 
+    /* Explore menu: the button offers the company's page or its social accounts instead of leaving at once.
+       The menus live in the hero, above the fog, and are placed from the button's own (untransformed) offsets. */
+    const menus = []; $$('[data-explore]', hero).forEach((m) => { menus[+m.dataset.explore] = m; });
+    const cue = $('[data-cue]', hero);
+    const ctaOf = (i) => $('[data-explore-btn]', slides[i]);
+    let openMenu = -1, openAt = 0;
+    function placeMenu() {
+      if (openMenu < 0) return;
+      const m = menus[openMenu], list = $('.explore-social', m), shut = list.hidden;
+      // Measured with the accounts showing, so the menu stays put when they open.
+      m.style.maxHeight = ''; list.hidden = false;
+      const mw = m.offsetWidth, mh = m.offsetHeight;
+      list.hidden = shut;
+      const heroBox = hero.getBoundingClientRect();
+      // The lowest line the menu may reach: the foot of the hero or of the screen, whichever comes first.
+      const floor = Math.min(hero.clientHeight, window.innerHeight - heroBox.top) - 12;
+      const blocks = [cue, pauseBtn].filter((el) => el && !el.hidden && el.offsetWidth).map((el) => { const r = el.getBoundingClientRect(); return { l: r.left - heroBox.left - 8, r: r.right - heroBox.left + 8, t: r.top - heroBox.top - 8 }; });
+      const clear = (x, y) => blocks.every((k) => x + mw < k.l || x > k.r || y + mh < k.t);
+      const spot = (i) => { const b = ctaOf(i), c = b.offsetParent; return { x: c.offsetLeft + b.offsetLeft, y: c.offsetTop + b.offsetTop, w: b.offsetWidth, h: b.offsetHeight }; };
+      const fitsUnder = (i) => { const s = spot(i); return s.h > 0 && s.y + s.h + 10 + mh <= floor && clear(s.x, s.y + s.h + 10); };
+      const s = spot(openMenu);
+      let x = s.x, y = s.y + s.h + 10;
+      if (mqMobile.matches) {
+        // Phones: always under the button; a short screen scrolls the menu rather than moving it.
+        m.style.maxHeight = Math.max(160, floor - y) + 'px';
+      } else if (!slides.every((_, i) => fitsUnder(i))) {
+        // No room underneath on some slide: every slide opens beside the button, so the menu is always in the same place.
+        x = Math.min(s.x + s.w + 10, hero.clientWidth - mw - 12);
+        y = Math.min(s.y, floor - mh);
+        blocks.forEach((k) => { if (!(x + mw < k.l || x > k.r)) y = Math.min(y, k.t - mh); });
+        y = Math.max(y, navH() + 8);
+      }
+      m.style.left = Math.round(x) + 'px'; m.style.top = Math.round(y) + 'px';
+    }
+    function closeMenu(refocus) {
+      if (openMenu < 0) return;
+      const i = openMenu, m = menus[i], b = ctaOf(i);
+      openMenu = -1;
+      m.hidden = true; b.setAttribute('aria-expanded', 'false');
+      $('[data-explore-social]', m).setAttribute('aria-expanded', 'false'); $('.explore-social', m).hidden = true;
+      hold(false);
+      if (refocus) b.focus({ preventScroll: true });
+    }
+    function showMenu(i, byKeys) {
+      closeMenu();
+      openMenu = i; openAt = window.scrollY;
+      menus[i].hidden = false; ctaOf(i).setAttribute('aria-expanded', 'true');
+      placeMenu();
+      hold(true);
+      if (byKeys) $('a', menus[i]).focus({ preventScroll: true });
+    }
+    slides.forEach((_, i) => {
+      const b = ctaOf(i), m = menus[i];
+      if (!b || !m) return;
+      b.setAttribute('role', 'button'); b.setAttribute('aria-haspopup', 'true'); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-controls', m.id);
+      b.addEventListener('click', (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return; // a new tab or window still goes straight to the page
+        e.preventDefault();
+        if (openMenu === i) closeMenu(); else if (i === active && !busy) showMenu(i, e.detail === 0);
+      });
+      b.addEventListener('keydown', (e) => { if (e.key === ' ') { e.preventDefault(); b.click(); } });
+      const more = $('[data-explore-social]', m), list = $('.explore-social', m);
+      more.addEventListener('click', () => {
+        const on = more.getAttribute('aria-expanded') !== 'true';
+        more.setAttribute('aria-expanded', String(on)); list.hidden = !on;
+        placeMenu();
+      });
+    });
+    document.addEventListener('click', (e) => { if (openMenu >= 0 && !menus[openMenu].contains(e.target) && !ctaOf(openMenu).contains(e.target)) closeMenu(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && openMenu >= 0) closeMenu(true); });
+
     // Thumbnails
     thumbs.forEach((b, s) => {
       b.addEventListener('click', () => go(s));
@@ -451,6 +524,7 @@
       const sy = window.scrollY, vh = window.innerHeight;
       if (sy !== lastY) {
         lastY = sy;
+        if (openMenu >= 0 && Math.abs(sy - openAt) > 40) closeMenu();
         if (!reduce()) {
           slidesEl.style.transform = `translate3d(0, ${(sy * 0.42).toFixed(1)}px, 0)`;
           clouds.style.transform = `translate3d(0, ${(-sy * 0.38).toFixed(1)}px, 0) scale(${(1 + 0.35 * sy / vh).toFixed(4)})`;

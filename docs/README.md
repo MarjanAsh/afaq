@@ -48,6 +48,14 @@ It is no longer on the homepage: `show_chapter_bar` in `inc/data.php` switches i
 company's chapter. The list beside the first chapter is that company's `points` (its design services);
 its `lifecycle` is the A-to-Z section on the company page.
 
+Explore menu: in the hero, Explore opens a small menu instead of leaving at once: "Explore the company" (the
+company's page) and "Explore social media" (Instagram, Facebook, TikTok, Google Business). The links are the
+company's `contact` values in `inc/data.php` (`instagram`, `facebook`, `tiktok`, `google_business`, each a full
+`https://` address); an account with no link shows as "Coming soon" and becomes a link once its address is filled
+in. The markup is in `sections/hero.php`, the placement in `placeMenu()` in `assets/js/site.js`: under the button
+on phones, and on wider screens under it where there is room, otherwise beside it. Without JavaScript Explore is a
+plain link to the company's page.
+
 Hero fog: the cloud bank and the dark fade at the foot of the hero show only under the copy. `layout()` in
 `assets/js/site.js` measures the lowest line of text or button on any slide and sets `--fog-cut` and
 `--fade-cut`; the masks on `.clouds` and `.hero-fade` in `assets/css/site.css` read them. The boxes do not
@@ -163,6 +171,7 @@ node dev/checks/flow2.js      # project bar, first chapter's points and company 
 node dev/checks/card.js       # the group card (43)
 node dev/checks/gallery.js    # the picture band on the four company pages (8)
 node dev/checks/hero.js       # footage waits for the page; fog stays under the copy and the button (34)
+node dev/checks/explore.js    # the hero's Explore menu: company page and social accounts (64)
 node dev/checks/weight.js     # bytes transferred per screen size
 node dev/checks/cardshot.js 1440 900 out   # pictures of the card at steps of the scroll
 ```
