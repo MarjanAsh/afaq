@@ -45,7 +45,7 @@ const log = (ok, msg) => console.log((ok ? 'PASS ' : 'FAIL ') + msg);
   log(errs.length === 0, 'no console errors on home / AAC' + (errs.length ? ': ' + errs.slice(0, 4).join(' | ') : ''));
   await ctx.close();
 
-  // Other company pages: content, no Find-us while links are empty, Start a project preselects the service
+  // Company pages: content, Find-us only where accounts are filled in (AAC), Start a project preselects the service
   for (const [slug, plan] of [['aria-seif-group', 'design'], ['american-direct-lender', 'finance'], ['luxury-houses', 'invest'], ['american-alliance-construction', '']]) {
     ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     page = await ctx.newPage();
@@ -58,10 +58,11 @@ const log = (ok, msg) => console.log((ok ? 'PASS ' : 'FAIL ') + msg);
     await page.waitForTimeout(1500);
     const info = await page.evaluate(() => ({
       cards: document.querySelectorAll('.co-card').length, withImg: document.querySelectorAll('.co-card img').length, shots: document.querySelectorAll('.co-shot img').length,
-      find: !!document.querySelector('#find-us'), sibs: document.querySelectorAll('.co-sib').length, feature: !!document.querySelector('.co-feature'), form: !!document.querySelector('#contact'),
+      find: !!document.querySelector('#find-us'), links: document.querySelectorAll('#find-us a[href^="https://"][target="_blank"]').length, sibs: document.querySelectorAll('.co-sib').length, feature: !!document.querySelector('.co-feature'), form: !!document.querySelector('#contact'),
       lazy: Array.from(document.querySelectorAll('.co-card img, .co-shot img')).every((i) => i.loading === 'lazy'),
     }));
-    log(info.cards === 6 && info.sibs === 3 && info.feature && !info.find, `${slug}: 6 cards (${info.withImg} with picture), ${info.shots} gallery pictures, feature block, 3 sibling links, no Find-us while empty, form=${info.form}`);
+    const findOk = plan ? !info.find : info.find && info.links === 4;
+    log(info.cards === 6 && info.sibs === 3 && info.feature && findOk, `${slug}: 6 cards (${info.withImg} with picture), ${info.shots} gallery pictures, feature block, 3 sibling links, ${plan ? 'no Find-us while empty' : 'Find-us with ' + info.links + ' account links'}, form=${info.form}`);
     log(info.lazy, `${slug}: pictures are lazy-loaded`);
     if (plan) {
       await Promise.all([page.waitForURL(/american-alliance-construction/, { timeout: 8000 }).catch(() => {}), page.click('.page-actions .btn-primary')]);

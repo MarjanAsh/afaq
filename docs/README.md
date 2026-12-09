@@ -62,6 +62,8 @@ Every block reads from the company's entry in `inc/data.php`:
 `phone`, `email`, `address`, `google_business` (profile link), `maps_link`, `maps_embed` (the `src` from Google
 Maps > Share > Embed a map; it must start with `https://www.google.com/maps/embed`), and `instagram`,
 `facebook`, `linkedin`, `youtube`, `tiktok`. Links must be `https://`. The map loads only when the visitor asks for it.
+American Alliance Construction has its Google Business profile, Instagram, Facebook and TikTok filled in (Dec 2026);
+it is a service-area business, so it has no address or map.
 
 ## Group card (homepage)
 

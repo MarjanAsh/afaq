@@ -70,7 +70,13 @@ return [
             'cta'      => 'View American Alliance Construction',
             'icons'    => ['hammer', 'crane', 'arrows-out', 'cooking-pot', 'fire', 'armchair'],
             'gallery'  => ['A finished modern home with stucco and timber cladding at golden hour', 'A freshly poured concrete foundation on a hillside lot'],
-            'contact'  => $contact,
+            // Accounts supplied by the client (Dec 2026). Service-area business: no street address or map.
+            'contact'  => [
+                'google_business' => 'https://maps.app.goo.gl/kJzCmMQYWQk8p4GEA',
+                'instagram'       => 'https://www.instagram.com/americanallianceconstruction',
+                'facebook'        => 'https://www.facebook.com/share/1MnvaUG46K/',
+                'tiktok'          => 'https://www.tiktok.com/@americanalliance.la',
+            ] + $contact,
         ],
         [
             'key'      => 'finance',
