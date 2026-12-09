@@ -40,6 +40,9 @@ const slideState = (page) => page.evaluate(() => [...document.querySelectorAll('
     ok(`${w}: first slide's video is playing and every poster has arrived`, s[0].active && s[0].video && s[0].playing && s.every((x) => x.poster && !x.pending), s);
     ok(`${w}: only the first slide's video has been fetched three seconds in`, s.filter((x) => x.video).length === 1 && new Set(log.media.map((m) => m[1])).size === 1, log.media.map((m) => m[1]));
     await page.waitForTimeout(4200);
+    // The wipe between slides takes over a second and no slide is marked active during it: wait for it to land.
+    await page.waitForSelector('[data-slide="1"].is-active', { state: 'attached', timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(500);
     const later = await slideState(page);
     ok(`${w}: the slideshow moves on and the second slide's video plays`, later[1].active && later[1].video && later[1].playing, later);
     ok(`${w}: no console errors`, log.errs.length === 0, log.errs);
@@ -69,7 +72,8 @@ const slideState = (page) => page.evaluate(() => [...document.querySelectorAll('
     await page.goto(base + '/');
     await page.waitForTimeout(2400);
     const shift = await page.evaluate(() => window.__shift);
-    ok(`${w}: nothing shifts while the hero settles`, shift < 0.01, +shift.toFixed(4));
+    // The thumbnails growing into place score up to about 0.01 on a slow connection; a moving cloud bank scored 0.14.
+    ok(`${w}: nothing shifts while the hero settles`, shift < 0.03, +shift.toFixed(4));
     const probe = await ctx.newPage();
     let worst = null, low = 0;
     for (let i = 0; i < 4; i++) {

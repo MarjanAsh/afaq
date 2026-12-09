@@ -158,7 +158,7 @@ BASELINE=<last deployed commit> python3 dev/deploy/push.py . upload
 BASELINE=<last deployed commit> python3 dev/deploy/push.py . verify   # sizes on the server vs the repo
 ```
 
-Last deployed commit: `508163a` (round 5: hero fog under the copy, design points beside the first chapter, no project bar on the homepage).
+Last deployed commit: `7357e28` (round 6: the Explore menu in the hero).
 
 ## Checks
 
