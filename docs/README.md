@@ -160,7 +160,7 @@ BASELINE=<last deployed commit> python3 dev/deploy/push.py . upload
 BASELINE=<last deployed commit> python3 dev/deploy/push.py . verify   # sizes on the server vs the repo
 ```
 
-Last deployed commit: `7357e28` (round 6: the Explore menu in the hero).
+Last deployed commit: `924ed8b` (round 7: American Alliance Construction's Google, Instagram, Facebook and TikTok links).
 
 ## Checks
 
