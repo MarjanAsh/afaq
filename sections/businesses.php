@@ -29,16 +29,16 @@ $C = $D['companies'];
         <p class="chapter-licence"><?= icon($c['icon']) ?><span><?= nw_ids($c['licence']) ?><?php if ($c['key'] === 'finance'): ?>. <?php if ($CONFIG['nmls'] !== ''): ?><span class="nw">NMLS #<?= e($CONFIG['nmls']) ?></span><?php else: ?><span class="pending">NMLS ID pending</span><?php endif; ?><?php endif; ?></span></p>
         <a class="btn btn-primary chapter-cta" href="<?= e(url($c['slug'])) ?>" tabindex="-1" aria-hidden="true"><span>View company</span><?= icon('arrow-right') ?></a>
       </div>
-      <?php if ($c['slug'] === $D['contact_slug']): /* the project bar lives here, not in the hero (client, Dec 2026) */ ?>
+      <?php if ($D['show_chapter_bar'] && $c['slug'] === $D['contact_slug']): /* switched off in inc/data.php; the company page carries the bar */ ?>
       <div class="chapter-start">
         <p class="chapter-start-title"><span class="chapter-start-dot" aria-hidden="true"></span>Start a project</p>
 <?php require __DIR__ . '/intent-bar.php'; ?>
       </div>
       <?php endif; ?>
-      <?php if (!empty($c['lifecycle'])): ?>
-      <ol class="lifecycle" aria-label="The A-to-Z approach">
-        <?php foreach ($c['lifecycle'] as $step): ?><li><?= e($step) ?></li><?php endforeach; ?>
-      </ol>
+      <?php if (!empty($c['points'])): ?>
+      <ul class="lifecycle" aria-label="Design services">
+        <?php foreach ($c['points'] as $point): ?><li><?= e($point) ?></li><?php endforeach; ?>
+      </ul>
       <?php endif; ?>
     </article>
     <?php endforeach; ?>

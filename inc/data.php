@@ -33,6 +33,9 @@ return [
     // The page that carries the project bar and the Start a project form.
     'contact_slug' => 'american-alliance-construction',
 
+    // The project bar inside that company's chapter on the homepage (client, Dec 2026: hide it there; the company page keeps its own).
+    'show_chapter_bar' => false,
+
     // The four companies, in the order the client set (Dec 2026). 'deals' is the client's own one-line description.
     'companies' => [
         [
@@ -45,13 +48,15 @@ return [
             'tags'     => ['Real Estate Investment Consulting', 'Interior & Exterior Design', 'Property Advisory'],
             'text'     => 'The company takes an A-to-Z approach, guiding clients through the complete property lifecycle and helping them make smarter property decisions.',
             'lifecycle'=> ['Find and purchase the property', 'Evaluate the investment', 'Plan improvements', 'Coordinate design and construction', 'Prepare the property for sale'],
+            // Beside the homepage chapter: the design side of the client's own service list (client, Dec 2026: match "Luxury interiors and design").
+            'points'   => ['Luxury interior design', 'Exterior architectural concepts', 'Custom material selection', 'Renovation planning', 'Resale preparation'],
             'list'     => ['Investment strategy', 'Property acquisition consulting', 'Luxury interior design', 'Exterior architectural concepts', 'Custom material selection', 'Renovation planning and resale preparation'],
             'list_label' => 'Services',
             'licence'  => 'Consulting, design and property advisory',
             'icon'     => 'compass',
             'cta'      => 'View Aria Seif Group',
             'icons'    => ['chart-line-up', 'magnifying-glass', 'armchair', 'blueprint', 'swatches', 'clipboard-text'],
-            'gallery'  => ['A modern facade with pale plaster, timber fins and a reflecting pool'],
+            'gallery'  => ['A modern facade with pale plaster, timber fins and a reflecting pool', 'A kitchen with a long marble island, pale oak cabinetry and brass taps, open to a garden', 'Samples of travertine, marble, walnut and linen laid out on a stone table'],
             'contact'  => $contact,
         ],
         [
@@ -69,7 +74,7 @@ return [
             'icon'     => 'seal-check',
             'cta'      => 'View American Alliance Construction',
             'icons'    => ['hammer', 'crane', 'arrows-out', 'cooking-pot', 'fire', 'armchair'],
-            'gallery'  => ['A finished modern home with stucco and timber cladding at golden hour', 'A freshly poured concrete foundation on a hillside lot'],
+            'gallery'  => ['A finished modern home with stucco and timber cladding at golden hour', 'A freshly poured concrete foundation on a hillside lot', 'A kitchen in mid-remodel, with new oak cabinet frames and a marble slab waiting to be fitted'],
             // Accounts supplied by the client (Dec 2026). Service-area business: no street address or map.
             'contact'  => [
                 'google_business' => 'https://maps.app.goo.gl/kJzCmMQYWQk8p4GEA',
@@ -93,7 +98,7 @@ return [
             'icon'     => 'house-line',
             'cta'      => 'View American Direct Lender',
             'icons'    => ['files', 'bank', 'vault', 'file-dashed', 'bridge', 'key'],
-            'gallery'  => ['A quiet residential street of Mediterranean-style homes at dusk'],
+            'gallery'  => ['A quiet residential street of Mediterranean-style homes at dusk', 'An arched timber front door between two lit lanterns and potted olive trees at dusk', 'An empty, sunlit living room with oak floors and a stone fireplace'],
             'contact'  => $contact,
         ],
         [
@@ -111,7 +116,7 @@ return [
             'icon'     => 'seal-check',
             'cta'      => 'View Luxury Houses',
             'icons'    => ['diamond', 'binoculars', 'lock-key', 'handshake', 'wrench', 'trend-up'],
-            'gallery'  => ['The terrace of a coastal estate at sunset, with a pool and the ocean beyond', 'A double-height entry foyer with a curved staircase'],
+            'gallery'  => ['The terrace of a coastal estate at sunset, with a pool and the ocean beyond', 'A double-height entry foyer with a curved staircase', 'The garden side of a modern home at sunset, with olive trees and a long pool'],
             'contact'  => $contact,
         ],
     ],

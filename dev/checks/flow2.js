@@ -1,7 +1,8 @@
-// Round 2 checks: project bar in the AAC chapter, company pages, preselected service.
+// Project bar on the AAC page (none on the homepage), the first chapter's design points, company pages, preselected service.
 const { chromium } = require('playwright');
 const base = process.env.BASE || 'http://127.0.0.1:8080';
 const log = (ok, msg) => console.log((ok ? 'PASS ' : 'FAIL ') + msg);
+const innerHeightOf = (page) => page.viewportSize().height;
 (async () => {
   const browser = await chromium.launch();
   let ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -18,12 +19,19 @@ const log = (ok, msg) => console.log((ok ? 'PASS ' : 'FAIL ') + msg);
     bars: document.querySelectorAll('[data-intent]').length,
   }));
   log(!s.heroBar && s.cue, 'hero has no project bar and shows the scroll cue');
-  log(s.chapterBar && s.bars === 1, 'one project bar, inside the AAC chapter');
+  log(!s.chapterBar && s.bars === 0, 'homepage has no project bar, in the hero or in the AAC chapter');
+  const side = await page.evaluate(() => ({
+    points: Array.from(document.querySelectorAll('#aria-seif-group .lifecycle li')).map((li) => li.textContent.trim()),
+    lists: document.querySelectorAll('.chapter .lifecycle').length,
+    start: document.querySelectorAll('.chapter-start').length,
+  }));
+  log(side.lists === 1 && side.points.length === 5 && side.points[0] === 'Luxury interior design' && !side.points.some((p) => /purchase|investment/i.test(p)), 'first chapter lists design points: ' + side.points.join(' | '));
   await page.click('.hero-cue');
   await page.waitForTimeout(1500);
   log(await page.evaluate(() => Math.abs(document.querySelector('#companies').getBoundingClientRect().top) < 120), 'scroll cue goes to Our businesses');
-  await page.evaluate(() => { const el = document.querySelector('#american-alliance-construction'); window.scrollTo(0, el.getBoundingClientRect().top + scrollY); });
-  await page.waitForTimeout(1200);
+  // The project bar now lives on the AAC page only.
+  await page.goto(base + '/american-alliance-construction');
+  await page.waitForTimeout(1800);
   const inView = (sel) => page.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(); const nav = document.querySelector('[data-nav]').getBoundingClientRect().bottom; return { top: Math.round(r.top), bottom: Math.round(r.bottom), ok: r.top >= nav - 2 && r.bottom <= innerHeight && r.width > 0 }; }, sel);
   // Real pointer clicks at the element's centre (Playwright's own click may scroll a pinned section first).
   const raw = async (sel) => { const b = await (await page.$(sel)).boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
@@ -34,14 +42,15 @@ const log = (ok, msg) => console.log((ok ? 'PASS ' : 'FAIL ') + msg);
     log(box.ok, `${field} pop-over opens inside the screen (top ${box.top}, bottom ${box.bottom})`);
     await raw(`[data-pop="${field}"] ${pick}`);
   }
-  log(await page.evaluate(() => Math.abs(document.querySelector('#american-alliance-construction').getBoundingClientRect().top) < 4), 'page did not move while choosing');
+  log(await page.evaluate(() => scrollY < 4), 'page did not move while choosing');
   await page.waitForTimeout(400);
   const labels = await page.evaluate(() => Array.from(document.querySelectorAll('[data-intent] [data-label]')).map((e) => e.textContent).join(' | '));
   log(/Build or remodel/.test(labels), 'bar shows the choices: ' + labels);
   await Promise.all([page.waitForURL(/american-alliance-construction/, { timeout: 8000 }).catch(() => {}), page.click('[data-send]')]);
   await page.waitForTimeout(1800);
   const form = await page.evaluate(() => ['#f-planning', '#f-city', '#f-start', '#f-budget'].map((q) => document.querySelector(q) && document.querySelector(q).value).join(' | '));
-  log(/american-alliance-construction#contact/.test(page.url()) && /^build \| .+ \| .+ \| 1-3$/.test(form), 'send opens the AAC form with the choices: ' + page.url().replace(base, '') + ' -> ' + form);
+  const formTop = await page.evaluate(() => Math.round(document.querySelector('#contact').getBoundingClientRect().top));
+  log(/american-alliance-construction/.test(page.url()) && formTop < innerHeightOf(page) && /^build \| .+ \| .+ \| 1-3$/.test(form), 'send brings up the AAC form with the choices: form top ' + formTop + ' -> ' + form);
   log(errs.length === 0, 'no console errors on home / AAC' + (errs.length ? ': ' + errs.slice(0, 4).join(' | ') : ''));
   await ctx.close();
 
@@ -74,18 +83,19 @@ const log = (ok, msg) => console.log((ok ? 'PASS ' : 'FAIL ') + msg);
     await ctx.close();
   }
 
-  // Phone: the bar in the chapter opens a bottom sheet
+  // Phone: no bar on the homepage; the bar on the AAC page opens a bottom sheet
   ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
   page = await ctx.newPage();
   await page.goto(base + '/');
   await page.waitForTimeout(2000);
-  await page.evaluate(() => { const el = document.querySelector('.chapter-start'); window.scrollTo(0, el.getBoundingClientRect().top + scrollY - 200); });
-  await page.waitForTimeout(800);
+  log(await page.evaluate(() => document.querySelectorAll('[data-intent], .chapter-start').length) === 0, 'phone: homepage has no project bar');
+  await page.goto(base + '/american-alliance-construction');
+  await page.waitForTimeout(1800);
   await page.tap('[data-field="planning"]');
   await page.waitForTimeout(700);
   const sheet = await page.evaluate(() => { const p = document.querySelector('[data-pop="planning"]'); const r = p.getBoundingClientRect(); return { sheet: p.classList.contains('is-sheet'), bottom: Math.round(r.bottom), h: innerHeight }; });
   log(sheet.sheet && sheet.bottom <= sheet.h + 1, 'phone: planning opens as a bottom sheet');
-  await page.screenshot({ path: 'r2/phone-sheet.png' });
+  await page.screenshot({ path: require('path').join(__dirname, 'out', 'phone-sheet.png') });
   await ctx.close();
 
   // No JavaScript: company page content is visible

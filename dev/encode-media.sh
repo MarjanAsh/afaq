@@ -7,6 +7,7 @@
 #   assets/images/posters/<key>.{avif,webp}          first frame, shown until the video plays
 #   assets/images/posters/<key>-m.{avif,webp}        portrait poster for phones
 #   assets/images/posters/<key>-thumb.webp           square thumbnail for the hero rail
+#   assets/images/posters/<key>-thumb-240.webp       the same, small, for phones
 #
 # Rules:
 #   - Every clip becomes a silent seamless loop: the last second is cross-dissolved into the first.
@@ -51,12 +52,28 @@ for k in "${keys[@]}"; do
     "[0:v]fps=$FPS,trim=0:$take,setpts=PTS-STARTPTS,$grade,split[a][b];[a]trim=$FADE:$take,setpts=PTS-STARTPTS[m];[b]trim=0:$FADE,setpts=PTS-STARTPTS[hd];[m][hd]xfade=transition=fade:duration=$FADE:offset=$off,format=yuv420p[o]" \
     -map "[o]" -c:v libx264 -preset fast -crf 6 "$loop"
 
-  encode() { # name  filter  vp9-crf  x264-crf  cap-kbps (busy clips are held to this average so every loop stays light)
-    local name=$1 vf=$2 vcrf=$3 xcrf=$4 cap=$5
-    ffmpeg -v error -y -i "$loop" -an -vf "$vf" -c:v libvpx-vp9 -b:v "${cap}k" -crf "$vcrf" -deadline good -cpu-used 2 \
-      -row-mt 1 -tile-columns 2 -g 240 -pix_fmt yuv420p "$VID/$k-$name.webm"
-    ffmpeg -v error -y -i "$loop" -an -vf "$vf" -c:v libx264 -preset slow -crf "$xcrf" -maxrate "${cap}k" -bufsize "$((cap * 2))k" -profile:v high \
-      -pix_fmt yuv420p -movflags +faststart "$VID/$k-$name.mp4"
+  over() { # file  kbps : true when the file's average bitrate is above the figure
+    local secs; secs=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$1")
+    awk -v b="$(stat -c %s "$1")" -v d="$secs" -v cap="$2" 'BEGIN { exit !(b * 8 / 1000 / d > cap) }'
+  }
+  encode() { # name  filter  vp9-crf  x264-crf  vp9-kbps  x264-kbps
+    # The crf sets the quality and a single pass is enough for a calm clip. A busy clip, one that reaches the
+    # kbps ceiling, is encoded again in two passes: the same picture as a single capped pass at about two
+    # thirds of the size.
+    local name=$1 vf=$2 vcrf=$3 xcrf=$4 vcap=$5 xcap=$6 log="$WORK/$k-$1"
+    local vp9=(-an -vf "$vf" -c:v libvpx-vp9 -b:v "${vcap}k" -crf "$vcrf" -deadline good -row-mt 1 -tile-columns 2 -g 240 -pix_fmt yuv420p)
+    ffmpeg -v error -y -i "$loop" "${vp9[@]}" -cpu-used 2 "$VID/$k-$name.webm"
+    if over "$VID/$k-$name.webm" $((vcap * 9 / 10)); then
+      ffmpeg -v error -y -i "$loop" "${vp9[@]}" -cpu-used 4 -pass 1 -passlogfile "$log-vp9" -f null /dev/null
+      ffmpeg -v error -y -i "$loop" "${vp9[@]}" -cpu-used 2 -pass 2 -passlogfile "$log-vp9" "$VID/$k-$name.webm"
+    fi
+    local avc=(-an -vf "$vf" -c:v libx264 -preset slow -profile:v high -pix_fmt yuv420p)
+    ffmpeg -v error -y -i "$loop" "${avc[@]}" -crf "$xcrf" -movflags +faststart "$VID/$k-$name.mp4"
+    if over "$VID/$k-$name.mp4" "$xcap"; then
+      local abr=(-b:v "${xcap}k" -maxrate "$((xcap * 3 / 2))k" -bufsize "$((xcap * 2))k")
+      ffmpeg -v error -y -i "$loop" "${avc[@]}" "${abr[@]}" -pass 1 -passlogfile "$log-avc" -f null /dev/null
+      ffmpeg -v error -y -i "$loop" "${avc[@]}" "${abr[@]}" -pass 2 -passlogfile "$log-avc" -movflags +faststart "$VID/$k-$name.mp4"
+    fi
     echo "   $name  webm $(du -k "$VID/$k-$name.webm" | cut -f1) KB   mp4 $(du -k "$VID/$k-$name.mp4" | cut -f1) KB"
   }
 
@@ -65,8 +82,8 @@ for k in "${keys[@]}"; do
     if [ $(( r * 2 )) -gt $(( h * 3 )) ]; then echo "   $r  skipped (master is ${h}p)"; continue; fi
     vf="scale=-2:$r:flags=lanczos"
     if [ "$r" -gt "$h" ]; then vf="$vf,unsharp=5:5:0.6:5:5:0.0"; fi
-    case $r in 720) vc=36; xc=26; cap=1400 ;; 1080) vc=38; xc=27; cap=2400 ;; *) vc=39; xc=28; cap=4200 ;; esac
-    encode "$r" "$vf" "$vc" "$xc" "$cap"
+    case $r in 720) vc=36; xc=26; vcap=1000; xcap=1100 ;; 1080) vc=38; xc=27; vcap=1600; xcap=1800 ;; *) vc=39; xc=28; vcap=2800; xcap=3200 ;; esac
+    encode "$r" "$vf" "$vc" "$xc" "$vcap" "$xcap"
   done
 
   # 3. Portrait crop for phones: full height, centre 9:16, at most 1280 tall and at most 1.5x the master.
@@ -74,7 +91,7 @@ for k in "${keys[@]}"; do
   pw=$(even $(( ph * 9 / 16 )))
   pvf="crop=ih*9/16:ih,scale=$pw:$ph:flags=lanczos"
   if [ "$ph" -gt "$h" ]; then pvf="$pvf,unsharp=5:5:0.6:5:5:0.0"; fi
-  encode portrait "$pvf" 36 26 1200
+  encode portrait "$pvf" 36 26 800 900
 
   # 4. Posters from the loop's first frame, so the hand-over from poster to video does not jump.
   frame="$WORK/$k-poster.png"
@@ -84,5 +101,6 @@ for k in "${keys[@]}"; do
   ffmpeg -v error -y -i "$frame" -frames:v 1 -vf "crop=ih*9/16:ih,scale=720:1280:flags=lanczos" -c:v libwebp -quality 72 "$IMG/$k-m.webp"
   ffmpeg -v error -y -i "$frame" -frames:v 1 -vf "crop=ih*9/16:ih,scale=720:1280:flags=lanczos" -c:v libaom-av1 -still-picture 1 -crf 34 -cpu-used 4 -pix_fmt yuv420p "$IMG/$k-m.avif"
   ffmpeg -v error -y -i "$frame" -frames:v 1 -vf "crop=ih:ih,scale=360:360:flags=lanczos" -c:v libwebp -quality 78 "$IMG/$k-thumb.webp"
+  ffmpeg -v error -y -i "$frame" -frames:v 1 -vf "crop=ih:ih,scale=240:240:flags=lanczos" -c:v libwebp -quality 76 "$IMG/$k-thumb-240.webp"
 done
 echo "done"

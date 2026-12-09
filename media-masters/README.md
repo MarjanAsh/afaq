@@ -46,6 +46,7 @@ The pictures on the four company pages are single frames from short clips genera
 the same Muse VPS connector. Each clip is a montage of unrelated shots with hard cuts, 1280x720, 24 fps, 10 s.
 `stills/manifest.tsv` lists, for every picture, the clip and the second it is taken from;
 `dev/encode-images.sh` cuts the frame and writes it at 640 and 1280 wide. Nothing is enlarged.
+`gallery-a` and `gallery-b` were generated the same way on 6 Dec 2026 for the third picture-band slots (`g2`, `g3`).
 Like the footage, the pictures are computer-generated and illustrative. They show no real project, and the
 company pages and the footer say so. Replace them by adding real photographs as clips or by pointing the
 manifest at new sources.

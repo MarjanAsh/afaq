@@ -43,8 +43,23 @@ Company order, names, one-line descriptions and slugs live in `inc/data.php` (`c
 `contact_slug` in the same file names the page that carries the form; every "Start a project" link goes there.
 `show_materials` switches the international materials section back on.
 
-The project bar (Your project / City / Start / Budget) sits in the American Alliance Construction chapter
-of the homepage and in that company's page hero. It is no longer in the homepage hero.
+The project bar (Your project / City / Start / Budget) sits in the American Alliance Construction page hero.
+It is no longer on the homepage: `show_chapter_bar` in `inc/data.php` switches it back on inside that
+company's chapter. The list beside the first chapter is that company's `points` (its design services);
+its `lifecycle` is the A-to-Z section on the company page.
+
+Explore menu: in the hero, Explore opens a small menu instead of leaving at once: "Explore the company" (the
+company's page) and "Explore social media" (Instagram, Facebook, TikTok, Google Business). The links are the
+company's `contact` values in `inc/data.php` (`instagram`, `facebook`, `tiktok`, `google_business`, each a full
+`https://` address); an account with no link shows as "Coming soon" and becomes a link once its address is filled
+in. The markup is in `sections/hero.php`, the placement in `placeMenu()` in `assets/js/site.js`: under the button
+on phones, and on wider screens under it where there is room, otherwise beside it. Without JavaScript Explore is a
+plain link to the company's page.
+
+Hero fog: the cloud bank and the dark fade at the foot of the hero show only under the copy. `layout()` in
+`assets/js/site.js` measures the lowest line of text or button on any slide and sets `--fog-cut` and
+`--fade-cut`; the masks on `.clouds` and `.hero-fade` in `assets/css/site.css` read them. The boxes do not
+move, so nothing shifts when the fonts arrive.
 "Start a project" on the other three company pages opens the form with their service chosen (`?plan=<key>`).
 
 ## Company pages
@@ -83,11 +98,16 @@ and must not gain a chip, a number or a network mark.
 ```bash
 dev/encode-images.sh           # every picture in the manifest
 dev/encode-images.sh build     # one company
+dev/encode-images.sh build g3  # one picture
 ```
 
 Pictures are stills from the generated clips in `media-masters/stills/`; `manifest.tsv` there says which clip
 and which second each one comes from. The script writes AVIF and WebP at 640 and 1280 wide into
 `assets/images/companies/<key>/`. A service card without a picture falls back to its icon.
+
+`s1` to `s6` sit on the service cards. `g1` to `g3` are the picture band near the foot of the company page
+(`sections/company/gallery.php`, at most three); each needs its description in the company's `gallery` list
+in `inc/data.php`, in the same order. A picture without a file is left out.
 
 ## Local preview
 
@@ -116,6 +136,15 @@ Videos load when their section scrolls into view, pause when it leaves, and neve
 `prefers-reduced-motion` or data saver (the poster stays). See `media-masters/README.md` for what the
 masters are and why there is no 1440 rendition yet.
 
+Sizes: each rendition has a bitrate ceiling in `dev/encode-media.sh` (WebM / MP4, kbps: phone 800 / 900,
+720 at 1000 / 1100, 1080 at 1600 / 1800). Busy clips are encoded in two passes to that ceiling; calm clips
+stay well under it. An 8 second loop at 1600 kbps is about 1.6 MB.
+
+First view: no footage is requested until the page has loaded and painted (`releaseFootage()` in
+`assets/js/site.js`), and the posters of the hero slides that are not on screen wait for the same moment
+(`bg_media(..., $defer)`). The next hero slide's video is fetched about two seconds before its turn. The
+hero thumbnails have a 240px copy for phones (`<key>-thumb-240.webp`).
+
 ## Deploying
 
 Upload everything except `dev/`, `docs/`, `media-masters/`, `.gitignore` and `inc/config.example.php`.
@@ -131,7 +160,7 @@ BASELINE=<last deployed commit> python3 dev/deploy/push.py . upload
 BASELINE=<last deployed commit> python3 dev/deploy/push.py . verify   # sizes on the server vs the repo
 ```
 
-Last deployed commit: `1c6d537` (round 2). The group card commit `73159c0` is not on the server yet.
+Last deployed commit: `7357e28` (round 6: the Explore menu in the hero).
 
 ## Checks
 
@@ -139,9 +168,12 @@ Last deployed commit: `1c6d537` (round 2). The group card commit `73159c0` is no
 or against any address given in `BASE`:
 
 ```
-node dev/checks/flow.js       # navigation, forms and behaviour (19)
-node dev/checks/flow2.js      # project bar and company pages (29)
+node dev/checks/flow.js       # navigation, forms and behaviour (20)
+node dev/checks/flow2.js      # project bar, first chapter's points and company pages (31)
 node dev/checks/card.js       # the group card (43)
+node dev/checks/gallery.js    # the picture band on the four company pages (8)
+node dev/checks/hero.js       # footage waits for the page; fog stays under the copy and the button (34)
+node dev/checks/explore.js    # the hero's Explore menu: company page and social accounts (64)
 node dev/checks/weight.js     # bytes transferred per screen size
 node dev/checks/cardshot.js 1440 900 out   # pictures of the card at steps of the scroll
 ```
