@@ -99,7 +99,13 @@ return [
             'cta'      => 'View American Direct Lender',
             'icons'    => ['files', 'bank', 'vault', 'file-dashed', 'bridge', 'key'],
             'gallery'  => ['A quiet residential street of Mediterranean-style homes at dusk', 'An arched timber front door between two lit lanterns and potted olive trees at dusk', 'An empty, sunlit living room with oak floors and a stone fireplace'],
-            'contact'  => $contact,
+            // Accounts supplied by the client (Dec 2026).
+            'contact'  => [
+                'google_business' => 'https://maps.app.goo.gl/RxKtdSTGRe2Fm84K8',
+                'instagram'       => 'https://www.instagram.com/americandirectlender1',
+                'facebook'        => 'https://www.facebook.com/share/1A8MHReSQg/',
+                'tiktok'          => 'https://www.tiktok.com/@ariawbfjkg',
+            ] + $contact,
         ],
         [
             'key'      => 'invest',

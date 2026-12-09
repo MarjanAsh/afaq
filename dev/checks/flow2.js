@@ -54,7 +54,7 @@ const innerHeightOf = (page) => page.viewportSize().height;
   log(errs.length === 0, 'no console errors on home / AAC' + (errs.length ? ': ' + errs.slice(0, 4).join(' | ') : ''));
   await ctx.close();
 
-  // Company pages: content, Find-us only where accounts are filled in (AAC), Start a project preselects the service
+  // Company pages: content, Find-us only where accounts are filled in (AAC and the lender), Start a project preselects the service
   for (const [slug, plan] of [['aria-seif-group', 'design'], ['american-direct-lender', 'finance'], ['luxury-houses', 'invest'], ['american-alliance-construction', '']]) {
     ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     page = await ctx.newPage();
@@ -70,8 +70,9 @@ const innerHeightOf = (page) => page.viewportSize().height;
       find: !!document.querySelector('#find-us'), links: document.querySelectorAll('#find-us a[href^="https://"][target="_blank"]').length, sibs: document.querySelectorAll('.co-sib').length, feature: !!document.querySelector('.co-feature'), form: !!document.querySelector('#contact'),
       lazy: Array.from(document.querySelectorAll('.co-card img, .co-shot img')).every((i) => i.loading === 'lazy'),
     }));
-    const findOk = plan ? !info.find : info.find && info.links === 4;
-    log(info.cards === 6 && info.sibs === 3 && info.feature && findOk, `${slug}: 6 cards (${info.withImg} with picture), ${info.shots} gallery pictures, feature block, 3 sibling links, ${plan ? 'no Find-us while empty' : 'Find-us with ' + info.links + ' account links'}, form=${info.form}`);
+    const filled = ['american-alliance-construction', 'american-direct-lender'].includes(slug);
+    const findOk = filled ? info.find && info.links === 4 : !info.find;
+    log(info.cards === 6 && info.sibs === 3 && info.feature && findOk, `${slug}: 6 cards (${info.withImg} with picture), ${info.shots} gallery pictures, feature block, 3 sibling links, ${filled ? 'Find-us with ' + info.links + ' account links' : 'no Find-us while empty'}, form=${info.form}`);
     log(info.lazy, `${slug}: pictures are lazy-loaded`);
     if (plan) {
       await Promise.all([page.waitForURL(/american-alliance-construction/, { timeout: 8000 }).catch(() => {}), page.click('.page-actions .btn-primary')]);
