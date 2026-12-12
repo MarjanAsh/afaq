@@ -5,7 +5,7 @@ const base = process.env.BASE || 'http://127.0.0.1:8080';
 const local = /127\.0\.0\.1|localhost/.test(base);
 const url = base + '/american-direct-lender';
 const portal = 'https://americandirectlender.floify.com/';
-let fails = 0;
+let fails = 0, limited = false;
 const log = (ok, msg) => { if (!ok) fails++; console.log((ok ? 'PASS ' : 'FAIL ') + msg); };
 const watch = (page, errs) => {
   page.on('pageerror', (e) => errs.push(e.message));
@@ -131,7 +131,9 @@ const watch = (page, errs) => {
     await page.click('[data-lender-form] [data-submit]');
     await page.waitForTimeout(1800);
     const sent = await page.evaluate(() => ({ status: document.querySelector('[data-lender-form] [data-status]').textContent, ok: document.querySelector('[data-lender-form] [data-status]').classList.contains('is-ok'), name: document.querySelector('#f-name').value }));
-    log(sent.ok && sent.name === '', 'local: the form sends and clears ("' + sent.status + '")');
+    limited = /several requests/.test(sent.status); // six sends an hour from one address: later runs skip the sends
+    if (limited) console.log('SKIP local form sends: the handler\'s hourly limit is used up');
+    else log(sent.ok && sent.name === '', 'local: the form sends and clears ("' + sent.status + '")');
   }
 
   // Application
@@ -148,7 +150,7 @@ const watch = (page, errs) => {
     if (fr) words = await fr.evaluate(() => document.body.innerText.trim().length).catch(() => 0);
     log(!!fr && blocked.length === 0 && words > 0, 'the portal opens inside the page' + (fr ? ' (' + fr.url() + ', ' + words + ' characters)' : '') + (blocked.length ? ': ' + blocked[0] : ''));
   }
-  const own = errs.filter((e) => !/floify|Failed to load resource/i.test(e) || e.startsWith('4') || e.startsWith('5'));
+  const own = errs.filter((e) => (!/floify|Failed to load resource/i.test(e) || e.startsWith('4') || e.startsWith('5')) && !(limited && e === '429 /contact.php'));
   log(own.length === 0, 'no console errors or failed requests' + (own.length ? ': ' + own.slice(0, 4).join(' | ') : ''));
   await ctx.close();
 
@@ -189,7 +191,7 @@ const watch = (page, errs) => {
   await page.waitForTimeout(500);
   const nj = await page.evaluate(() => { const q = (s) => document.querySelector(s); const vis = (el) => !!el && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden'; return { reveal: Array.from(document.querySelectorAll('[data-reveal]')).every((el) => getComputedStyle(el).opacity === '1'), hero: getComputedStyle(q('.lhero-actions')).opacity, tabs: vis(q('.lcalc-tabs')), frame: vis(q('.lapply-frame')), link: q('#apply a[data-apply-link]').href, action: q('[data-lender-form]').getAttribute('action') }; });
   log(nj.reveal && nj.hero === '1' && !nj.tabs && !nj.frame && nj.link.startsWith(portal), 'no-JS: content is visible, the portal link stays, tabs and the in-page frame are hidden');
-  if (local) {
+  if (local && !limited) {
     await page.fill('#f-name', 'Check Run'); await page.fill('#f-email', 'check@example.com'); await page.fill('#f-message', 'Automated check without JavaScript.');
     await page.waitForTimeout(4500); // the handler refuses a form that is filled in instantly
     await Promise.all([page.waitForNavigation({ timeout: 8000 }).catch(() => {}), page.click('[data-lender-form] [data-submit]')]);

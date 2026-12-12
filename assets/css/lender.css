@@ -157,7 +157,8 @@ html:has(.lnav) { scroll-padding-top: calc(var(--nav-h) + 56px); }
 .lcalc-tab:active { transform: scale(.97); }
 .lcalc-tab[aria-selected="true"] { background: var(--marble); color: var(--marble-ink); border-color: var(--marble); }
 .lcalc-tab[aria-selected="true"] .i { animation: wiggle .8s var(--out); }
-.no-js .lcalc-tabs { display: none; }
+/* Without JavaScript the fields could not answer, so only the note and the disclaimer show. */
+.no-js .lcalc-tabs, .no-js .lcalc-panel { display: none; }
 .lcalc-nojs { margin: 0 var(--pad) 24px; max-width: 70ch; font-size: 16px; color: var(--text-2); }
 .lcalc-panel { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: clamp(16px, 1.6vw, 28px); align-items: start; margin: 0 var(--pad); }
 .lcalc-panel + .lcalc-panel { margin-top: 28px; }

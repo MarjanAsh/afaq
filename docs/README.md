@@ -224,4 +224,4 @@ node dev/checks/cardshot.js 1440 900 out   # pictures of the card at steps of th
 ```
 
 `lender.js` sends the inquiry form twice, on a local preview only (the handler allows six sends an hour from one
-address, so a fourth run within the hour fails there), and opens the portal in its frame unless `FRAME=0`.
+address; once that is used up the run skips the sends and says so), and opens the portal in its frame unless `FRAME=0`.
