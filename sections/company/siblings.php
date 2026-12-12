@@ -5,7 +5,7 @@
  */
 $others = array_values(array_filter($D['companies'], fn($o) => $o['slug'] !== $slug));
 ?>
-<?php if (!$hasContact): ?>
+<?php if (!$hasContact && empty($lender)): /* the lender's page has its own inquiry form */ ?>
 <section class="co-start" aria-labelledby="start-title">
   <div class="co-start-inner" data-reveal>
     <h2 class="h-display" id="start-title">Start a project with <?= e($company['name']) ?></h2>

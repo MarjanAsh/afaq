@@ -62,5 +62,8 @@ $licence = [
     ], array_keys($D['materials']), $D['materials']),
 ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 <script src="<?= e(asset('js/site.js')) ?>" defer></script>
+<?php foreach ($PAGE['js'] ?? [] as $script): ?>
+<script src="<?= e(asset($script)) ?>" defer></script>
+<?php endforeach; ?>
 </body>
 </html>

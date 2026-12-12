@@ -5,6 +5,8 @@ $onContact = $PAGE['path'] === $D['contact_slug'];
 $homeHref = $isHome ? '#top' : url();
 $startHref = $onContact ? '#contact' : url($D['contact_slug'], 'contact');
 $bizHref = $isHome ? '#companies' : url('', 'companies');
+// A page may name its own header button (the lender's page: Apply for Loan); the menu keeps Start a project.
+[$ctaLabel, $ctaHref] = $PAGE['cta'] ?? ['Start a project', $startHref];
 ?>
 <header class="nav" data-nav>
   <div class="nav-left">
@@ -23,7 +25,7 @@ $bizHref = $isHome ? '#companies' : url('', 'companies');
     <a href="<?= e(url('founder')) ?>"<?= $PAGE['path'] === 'founder' ? ' aria-current="page"' : '' ?>>Founder</a>
   </nav>
   <div class="nav-right">
-    <a class="nav-cta" href="<?= e($startHref) ?>" data-cta><span>Start a project</span><?= icon('arrow-up-right', 'i-xs') ?></a>
+    <a class="nav-cta" href="<?= e($ctaHref) ?>" data-cta><span><?= e($ctaLabel) ?></span><?= icon('arrow-up-right', 'i-xs') ?></a>
     <button class="nav-pill" type="button" aria-expanded="false" aria-controls="menu" data-menu-open>
       <?= icon('list') ?>
       <span class="nav-avatar"><img src="<?= e(asset('images/founder/aria-avatar.webp')) ?>" alt="" width="44" height="44"></span>

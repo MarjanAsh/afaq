@@ -41,6 +41,8 @@ $imgDir = 'images/companies/' . $company['key'] . '/';
 $token = form_token($SECRET);
 $sent = isset($_GET['sent']);
 $err = isset($_GET['error']) ? (string) $_GET['error'] : '';
+// The lender has a page of its own (sections/lender/): its card, loan calculators and the application portal.
+$lender = $company['page'] ?? null;
 
 $PAGE = [
     'id'          => 'company',
@@ -49,11 +51,33 @@ $PAGE = [
     'description' => $company['name'] . ': ' . $company['caption'] . ' Part of ' . $D['site']['name'] . ', Southern California.',
     'preload'     => $company['video'],
 ];
+if ($lender) {
+    $applyUrl = safe_link($lender['apply_url']);
+    $PAGE['title'] = $company['name'] . ': loan programs, calculators and application | ' . $D['site']['name'];
+    $PAGE['description'] = $company['name'] . ': ' . $lender['hero']['lead'] . ' Loan programs, loan calculators and the online application. Part of ' . $D['site']['name'] . ', Southern California.';
+    $PAGE['preload'] = null;                       // the hero is a drawn card, not footage
+    $PAGE['css'] = ['css/lender.css'];
+    $PAGE['js'] = ['js/lender.js'];
+    $PAGE['cta'] = ['Apply for Loan', '#apply'];   // the header button on this page
+}
 require __DIR__ . '/sections/head.php';
 require __DIR__ . '/sections/header.php';
 ?>
 <main id="main" class="co co--<?= e($company['key']) ?>">
 <?php
+if ($lender) {
+    foreach (['hero', 'about', 'programs', 'turn', 'calculators', 'approach'] as $part) {
+        require __DIR__ . '/sections/lender/' . $part . '.php';
+    }
+    require __DIR__ . '/sections/company/gallery.php';
+    require __DIR__ . '/sections/lender/apply.php';
+    require __DIR__ . '/sections/lender/faq.php';
+    require __DIR__ . '/sections/company/find-us.php';
+    require __DIR__ . '/sections/company/siblings.php';
+    echo "</main>\n";
+    require __DIR__ . '/sections/footer.php';
+    return;
+}
 require __DIR__ . '/sections/company/hero.php';
 require __DIR__ . '/sections/company/about.php';
 require __DIR__ . '/sections/company/services.php';

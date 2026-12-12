@@ -4,10 +4,13 @@ require __DIR__ . '/inc/bootstrap.php';
 $D = require __DIR__ . '/inc/data.php';
 
 $wantsJson = str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json');
+// A form on another company's page (the lender's inquiry form) names its page; without JavaScript the answer goes back there.
+$from = (string) ($_POST['from'] ?? '');
+$backSlug = in_array($from, array_column($D['companies'], 'slug'), true) ? $from : $D['contact_slug'];
 
 function respond(bool $ok, string $message, array $extra = [], int $code = 200): void
 {
-    global $wantsJson, $SECRET, $D;
+    global $wantsJson, $SECRET, $backSlug;
     if ($wantsJson) {
         http_response_code($code);
         header('Content-Type: application/json; charset=utf-8');
@@ -15,7 +18,7 @@ function respond(bool $ok, string $message, array $extra = [], int $code = 200):
         echo json_encode(array_merge(['ok' => $ok, 'message' => $message, 'token' => form_token($SECRET)], $extra), JSON_UNESCAPED_UNICODE);
     } else {
         // No-JavaScript fallback: back to the page that carries the form.
-        header('Location: ' . $D['contact_slug'] . '?' . ($ok ? 'sent=1' : 'error=1') . '#contact', true, 303);
+        header('Location: ' . $backSlug . '?' . ($ok ? 'sent=1' : 'error=1') . '#contact', true, 303);
     }
     exit;
 }

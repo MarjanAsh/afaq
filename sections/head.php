@@ -2,6 +2,7 @@
 /*
  * Document head and the opening of <body>. Expects $PAGE:
  *   title, description, path ('' for home, else the page slug), preload (video key whose poster paints first, or null).
+ * Optional: css and js (lists of the page's own files under assets/), cta ([label, href] for the header button).
  */
 $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') ? 'https' : 'http';
 $base = $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . '/';
@@ -39,6 +40,9 @@ header('Content-Type: text/html; charset=utf-8');
 <link rel="preload" href="assets/images/fx/cloud-bank.webp" as="image" type="image/webp">
 <?php endif; ?>
 <link rel="stylesheet" href="<?= e(asset('css/site.css')) ?>">
+<?php foreach ($PAGE['css'] ?? [] as $sheet): /* a page's own stylesheet (the lender's page) */ ?>
+<link rel="stylesheet" href="<?= e(asset($sheet)) ?>">
+<?php endforeach; ?>
 <script src="<?= e(asset('js/head.js')) ?>"></script>
 <script type="application/ld+json"><?= json_encode([
     '@context' => 'https://schema.org',

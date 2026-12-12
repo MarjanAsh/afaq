@@ -55,7 +55,8 @@ const innerHeightOf = (page) => page.viewportSize().height;
   await ctx.close();
 
   // Company pages: content, Find-us only where accounts are filled in (AAC and the lender), Start a project preselects the service
-  for (const [slug, plan] of [['aria-seif-group', 'design'], ['american-direct-lender', 'finance'], ['luxury-houses', 'invest'], ['american-alliance-construction', '']]) {
+  // (the lender's page sends to its loan application instead)
+  for (const [slug, plan] of [['aria-seif-group', 'design'], ['american-direct-lender', ''], ['luxury-houses', 'invest'], ['american-alliance-construction', '']]) {
     ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     page = await ctx.newPage();
     const e2 = [];
@@ -74,6 +75,11 @@ const innerHeightOf = (page) => page.viewportSize().height;
     const findOk = filled ? info.find && info.links === 4 : !info.find;
     log(info.cards === 6 && info.sibs === 3 && info.feature && findOk, `${slug}: 6 cards (${info.withImg} with picture), ${info.shots} gallery pictures, feature block, 3 sibling links, ${filled ? 'Find-us with ' + info.links + ' account links' : 'no Find-us while empty'}, form=${info.form}`);
     log(info.lazy, `${slug}: pictures are lazy-loaded`);
+    if (slug === 'american-direct-lender') {
+      // The lender's page has its own layout: its buttons go to the loan application, not to the project form (see lender.js).
+      const go = await page.evaluate(() => ({ apply: (document.querySelector('.lhero-actions a') || {}).href || '', start: !!document.querySelector('.page-actions'), cta: document.querySelector('.nav-cta').getAttribute('href') }));
+      log(/^https:\/\/americandirectlender\.floify\.com\//.test(go.apply) && !go.start && go.cta === '#apply', `${slug}: Apply for Loan replaces Start a project (${go.apply})`);
+    }
     if (plan) {
       await Promise.all([page.waitForURL(/american-alliance-construction/, { timeout: 8000 }).catch(() => {}), page.click('.page-actions .btn-primary')]);
       await page.waitForTimeout(1500);

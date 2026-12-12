@@ -106,6 +106,53 @@ return [
                 'facebook'        => 'https://www.facebook.com/share/1A8MHReSQg/',
                 'tiktok'          => 'https://www.tiktok.com/@ariawbfjkg',
             ] + $contact,
+            /*
+             * The lender's own page (client brief, 10 Dec 2026; sections/lender/). The wording follows the client's
+             * current page and that brief, and the client approves it before launch. 'apply_url' is the client's
+             * application portal; every Apply for Loan button leads to it.
+             */
+            'page' => [
+                'apply_url'  => 'https://americandirectlender.floify.com/apply',
+                'apply_host' => 'Floify',
+                'hero'  => [
+                    'line' => 'Flexible financing. Built around you.',
+                    'lead' => 'Explore lending options for home buyers, investors and self-employed borrowers.',
+                ],
+                'about' => [
+                    'heading' => 'Financing that understands your goals',
+                    'text'    => 'Founded by Aria Seif, American Direct Lender provides flexible financing for individuals, self-employed borrowers and real estate investors. The firm serves both conventional and non-traditional borrowing needs, with options for purchases, refinancing and investment properties.',
+                ],
+                // Name, one line, icon, picture under assets/images/companies/finance/ ('' for none). The first five also sit on the back of the card.
+                'programs' => [
+                    ['Traditional loans', 'Full-documentation programs, including FHA and conforming options.', 'files', 's1'],
+                    ['Alternative documentation', 'Options for borrowers whose income is not documented conventionally; program criteria apply.', 'file-dashed', 's4'],
+                    ['Bank statement loans', 'Potential income assessment using eligible bank statement history.', 'bank', 's2'],
+                    ['Asset-based loans', 'Financing options that consider qualifying assets under program guidelines.', 'vault', 's3'],
+                    ['Bridge loans', 'Short-term financing for eligible transition or investment needs.', 'bridge', 's5'],
+                    ['Not sure where to start?', 'Contact the lending team for a program discussion.', 'handshake', ''],
+                ],
+                // The card that turns as the page scrolls: heading, and the three words that pass behind it.
+                'turn' => [
+                    'heading' => 'A full spectrum of loan options.',
+                    'lead'    => 'Whether you are purchasing, refinancing or investing.',
+                    'words'   => ['Purchase', 'Refinance', 'Invest'],
+                ],
+                'approach' => [
+                    'heading' => 'Lending built on relationships',
+                    'blocks'  => [
+                        ['Our approach', 'Every loan is designed around your situation, with personal service that keeps you informed from application to funding.', 'handshake'],
+                        ['Why choose us', 'We bridge the gap between strict lending standards and real-world borrower needs, with flexible options and individual service for investors, entrepreneurs and borrowers outside conventional profiles.', 'scales'],
+                    ],
+                    'points'  => ['Relationship-led service', 'Financing suited to each borrower', 'Communication throughout the process'],
+                ],
+                'faq' => [
+                    ['Who can apply?', 'Individuals, self-employed borrowers and real estate investors. American Direct Lender offers traditional full-documentation loans as well as programs for borrowers who do not fit the conventional model. Eligibility depends on the program.'],
+                    ['What documents may be required?', 'That depends on the program. Traditional loans use full income documentation. Bank statement loans look at eligible bank statement history, and asset-based loans consider qualifying assets. The lending team confirms what your loan needs.'],
+                    ['Can I refinance?', 'Yes. American Direct Lender finances purchases, refinances and investment properties. The refinance break-even calculator on this page gives a first estimate of how long a refinance takes to pay for itself.'],
+                    ['How do I start my application?', 'Choose Apply for Loan. It opens American Direct Lender\'s secure application portal, hosted by Floify, where you create a sign-in and complete the application.'],
+                    ['How do I contact the lending team?', 'Send a message with the form on this page, or use the accounts listed under Find us. Please leave account numbers and other sensitive financial details out of the message.'],
+                ],
+            ],
         ],
         [
             'key'      => 'invest',

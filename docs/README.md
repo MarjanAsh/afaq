@@ -14,8 +14,10 @@ inc/                 bootstrap.php (helpers), data.php (all copy and settings), 
 sections/            Page parts: head, header, hero, intent-bar, businesses, record, ledger, group-card,
                      vision, founder-bio, contact-form, materials (switched off), footer
 sections/company/    Company page parts: hero, about, services, feature, gallery, find-us, siblings
-assets/css/          site.css
-assets/js/           site.js
+sections/lender/     American Direct Lender's page: card, hero, about, programs, turn, calculators, approach,
+                     apply, faq
+assets/css/          site.css, lender.css (the lender's page only)
+assets/js/           site.js, lender.js (the lender's page only)
 assets/icons/        sprite.svg (Phosphor, licence beside it)
 assets/fonts/        Urbanist, Gilda Display (self-hosted)
 assets/images/       brand/, companies/<key>/, founder/, fx/, materials/, posters/
@@ -35,7 +37,7 @@ Copy `inc/config.example.php` to `inc/config.php` and put any random string in `
 | `/` | `index.php` | |
 | `/aria-seif-group` | `company.php` | adds the A-to-Z lifecycle |
 | `/american-alliance-construction` | `company.php` | adds project figures and cities, the project bar and the Start a project form |
-| `/american-direct-lender` | `company.php` | adds the loan program groups |
+| `/american-direct-lender` | `company.php` + `sections/lender/` | its own layout: see American Direct Lender's page |
 | `/luxury-houses` | `company.php` | adds the realized outcomes table |
 | `/founder` | `founder.php` | |
 
@@ -60,7 +62,8 @@ Hero fog: the cloud bank and the dark fade at the foot of the hero show only und
 `assets/js/site.js` measures the lowest line of text or button on any slide and sets `--fog-cut` and
 `--fade-cut`; the masks on `.clouds` and `.hero-fade` in `assets/css/site.css` read them. The boxes do not
 move, so nothing shifts when the fonts arrive.
-"Start a project" on the other three company pages opens the form with their service chosen (`?plan=<key>`).
+"Start a project" on the Aria Seif Group and Luxury Houses pages opens the form with their service chosen
+(`?plan=<key>`). The lender's page has "Apply for Loan" instead.
 
 ## Company pages
 
@@ -69,7 +72,7 @@ Every block reads from the company's entry in `inc/data.php`:
 | Block | Reads |
 |---|---|
 | About | `text`, `tags`, `licence` |
-| Services / Loan programs | `list`, `icons`, pictures `s1`..`s6` |
+| Services | `list`, `icons`, pictures `s1`..`s6` (the lender's programs: see its own section) |
 | Pictures | `gallery` (one alt text per picture `g1`..`g3`) |
 | Find us | `contact` |
 
@@ -79,6 +82,47 @@ Maps > Share > Embed a map; it must start with `https://www.google.com/maps/embe
 `facebook`, `linkedin`, `youtube`, `tiktok`. Links must be `https://`. The map loads only when the visitor asks for it.
 American Alliance Construction and American Direct Lender have their Google Business profile, Instagram, Facebook
 and TikTok filled in (Dec 2026). No address or map is entered for either yet.
+
+## American Direct Lender's page
+
+The lender has its own layout (Dec 2026 brief). `company.php` switches to it when the company's entry in
+`inc/data.php` has a `page` block; the parts are in `sections/lender/`, the styles in `assets/css/lender.css` and
+the script in `assets/js/lender.js` (both loaded on this page only, through `$PAGE['css']` and `$PAGE['js']`).
+
+Order: hero with the card, the strip of page links, about, loan programs, the turning card, calculators, approach,
+pictures, application, questions, inquiry form, Find us, the other companies.
+
+| Part | File | Words come from (`page` in `inc/data.php`) |
+|---|---|---|
+| Hero | `hero.php`, `card.php` | `hero` (`line`, `lead`), `apply_url` |
+| About | `about.php` | `about`, plus the company's `tags` and `licence` |
+| Loan programs | `programs.php` | `programs`: `[title, text, icon, picture]` |
+| Turning card | `turn.php` | `turn` (`heading`, `lead`, `words`) |
+| Calculators | `calculators.php` | labels and example figures are in the file |
+| Approach | `approach.php` | `approach` |
+| Application | `apply.php` | `apply_url`, `apply_host` |
+| Questions, form | `faq.php` | `faq`: `[question, answer]` |
+
+- **The card** is drawn in CSS (`lender_card()` in `card.php`): company name, ADL mark, group name on the front;
+  the first five programs on the back. Like the group card it is not a payment card and must not gain a chip, a
+  number or a network mark. In the hero it comes forward and settles on its plinth, then the copy and the buttons
+  appear (CSS only). Further down the same card turns with the scroll in a pinned stage (`initTurn()`); with
+  reduced motion, data-saver, no JavaScript or a window under 561px high both are plain and still.
+- **Apply for Loan** goes to `apply_url` (the lender's Floify portal) in a new tab. Change the address in one place
+  and every button follows. The header button on this page goes to the Application part.
+- **Application part**: a link to the portal, and "Open the application here", which loads the portal in a frame
+  only when pressed. The portal's host has to be listed under `frame-src` in the `Content-Security-Policy` line of
+  `.htaccess`; if the address moves to another host, change it there too. Nothing entered in the portal passes
+  through or is stored on this site.
+- **Calculators** (`CALC` in `assets/js/lender.js`): mortgage payment (standard fixed-rate amortization, optional
+  tax / insurance / HOA, yearly schedule), refinance break-even (closing costs divided by the monthly saving; none
+  when the payment does not fall), rent vs own, and early payoff. They work in the browser only and keep nothing.
+  Every panel says the figures are estimates, not an approval or a rate. APR, debt consolidation, DSCR, rate
+  buydown, tax savings and TRID calculators are not built: the brief holds them for compliance review.
+- **Inquiry form**: name, email, phone (optional), message. It posts to `contact.php` with `from` set to this
+  page, so the no-JavaScript answer returns here, and is stored and mailed like the main form.
+- The wording of the hero line, the about paragraph and the answers under Questions is the brief's proposed text
+  and the client's earlier page; it awaits the client's approval, as does the NMLS number (`nmls` in the config).
 
 ## Group card (homepage)
 
@@ -174,6 +218,10 @@ node dev/checks/card.js       # the group card (43)
 node dev/checks/gallery.js    # the picture band on the four company pages (8)
 node dev/checks/hero.js       # footage waits for the page; fog stays under the copy and the button (34)
 node dev/checks/explore.js    # the hero's Explore menu: company page and social accounts (64)
+node dev/checks/lender.js     # American Direct Lender's page: card, calculators, application, form (42 local)
 node dev/checks/weight.js     # bytes transferred per screen size
 node dev/checks/cardshot.js 1440 900 out   # pictures of the card at steps of the scroll
 ```
+
+`lender.js` sends the inquiry form twice, on a local preview only (the handler allows six sends an hour from one
+address, so a fourth run within the hour fails there), and opens the portal in its frame unless `FRAME=0`.
