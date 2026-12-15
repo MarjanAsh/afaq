@@ -80,7 +80,7 @@ const watch = (page, errs) => {
   const out = (id) => page.evaluate((k) => document.querySelector('[data-out="' + k + '"]').textContent.trim(), id);
   const set = async (id, v) => { await page.fill('[data-in="' + id + '"]', String(v)); };
   const tabs = await page.evaluate(() => Array.from(document.querySelectorAll('.lcalc-tab')).map((t) => t.textContent.trim()));
-  log(tabs.join('|') === 'Mortgage payment|Refinance break-even|Rent vs own|Early payoff', 'four calculators: ' + tabs.join(' | '));
+  log(tabs.join('|') === 'Mortgage payment|Payment and amortization|Refinance break-even|Rent vs own|Early payoff', 'five calculators: ' + tabs.join(' | '));
   await set('m-price', '500,000'); await set('m-down', '100,000'); await set('m-rate', 6);
   log(await out('m-pi') === '$2,398' && await out('m-loan') === '$400,000' && await out('m-interest') === '$463,353', `mortgage: $400,000 at 6% over 30 years is ${await out('m-pi')} a month, ${await out('m-interest')} interest`);
   log(await page.evaluate(() => document.querySelectorAll('[data-rows="m-years"] tr').length) === 30, 'mortgage: yearly schedule has 30 rows');
@@ -95,6 +95,30 @@ const watch = (page, errs) => {
   await set('m-down', 100000); await set('m-price', 'abc');
   log(/home price/i.test(await page.evaluate(() => document.querySelector('#calc-mortgage [data-msg]').textContent)), 'mortgage: text in an amount field asks for a price');
   await set('m-price', 500000);
+
+  // Payment and amortization: loan amount, fixed or adjustable, dated schedule, print
+  await page.click('#tab-amort');
+  await set('a-loan', '400,000'); await set('a-rate', 6);
+  await page.selectOption('[data-in="a-month"]', '1'); await set('a-year', 2027);
+  const sched = () => page.evaluate(() => { const rows = (k) => Array.from(document.querySelectorAll('[data-rows="' + k + '"] tr')); const cells = (tr) => tr ? Array.from(tr.cells).map((c) => c.textContent).join(' | ') : ''; const m = rows('a-months'); return { months: m.length, years: rows('a-years').length, first: cells(m[0]), m61: cells(m[60]), last: cells(m[m.length - 1]), arm: !document.querySelector('[data-arm]').hidden, armRows: Array.from(document.querySelectorAll('#calc-amort .lout-row.is-arm')).filter((r) => !r.hidden).length }; });
+  let am = await sched();
+  log(await out('a-pay') === '$2,398' && await out('a-interest') === '$463,353' && await out('a-end') === 'Dec 2056' && am.months === 360 && am.years === 30 && am.first === 'Jan 2027 | 6% | $2,398 | $398 | $2,000 | $399,602' && /\| \$0$/.test(am.last), `amortization, fixed: ${await out('a-pay')} a month, ${am.months} dated payments from ${am.first.split(' | ')[0]} to ${await out('a-end')}, balance ends at $0`);
+  log(!am.arm && am.armRows === 0, 'amortization: the adjustable-rate limits and rows stay hidden for a fixed rate');
+  await page.selectOption('[data-in="a-type"]', '1');
+  am = await sched();
+  log(am.arm && am.armRows === 2 && await out('a-max') === '$3,624 from Jan 2034' && await out('a-maxrate') === '11%' && await out('a-interest') === '$818,967' && am.m61.startsWith('Jan 2032 | 8% | $2,873'), `amortization, 5/1 ARM with 2/5 limits: starts ${await out('a-pay')}, payment 61 at ${am.m61.split(' | ')[1]}, highest ${await out('a-max')} at ${await out('a-maxrate')}`);
+  await set('a-first', 400);
+  log(/shorter than the term/.test(await page.evaluate(() => document.querySelector('#calc-amort [data-msg]').textContent)) && await page.evaluate(() => document.querySelector('[data-in="a-first"]').getAttribute('aria-invalid')) === 'true', 'amortization: a first change past the term is refused with a message');
+  await set('a-first', 60);
+  const printed = await page.evaluate(() => {
+    let seen = null; const real = window.print;
+    window.print = () => { seen = { cls: document.documentElement.classList.contains('is-printing'), panel: document.querySelector('#calc-amort').classList.contains('is-print'), open: document.querySelectorAll('#calc-amort details[open]').length }; };
+    document.querySelector('#calc-amort [data-print]').click();
+    window.dispatchEvent(new Event('afterprint')); window.print = real;
+    return { seen, after: document.documentElement.classList.contains('is-printing') || document.querySelectorAll('#calc-amort details[open]').length > 0 };
+  });
+  log(printed.seen && printed.seen.cls && printed.seen.panel && printed.seen.open === 2 && !printed.after, 'amortization: Print opens both schedules for the printout and puts the page back afterwards');
+  await page.selectOption('[data-in="a-type"]', '0');
 
   await page.click('#tab-refi');
   const shown = await page.evaluate(() => Array.from(document.querySelectorAll('[data-calc]')).filter((p) => !p.hidden).map((p) => p.id).join(','));

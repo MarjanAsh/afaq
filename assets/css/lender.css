@@ -214,6 +214,16 @@ html:has(.lnav) { scroll-padding-top: calc(var(--nav-h) + 56px); }
 .lout-scroll thead th { position: sticky; top: 0; background: var(--ink-3); color: var(--text); font-weight: 600; }
 .lout-scroll tbody tr + tr td { border-top: 1px solid var(--line); }
 .lout-note { margin-top: 18px; font-size: 14px; line-height: 1.5; color: var(--text-3); text-wrap: pretty; }
+.lout-table + .lout-table { margin-top: 0; }
+.lf-box--months input { padding-right: 8px; }
+[data-sched="month"] .lout-scroll th, [data-sched="month"] .lout-scroll td { padding-left: 8px; padding-right: 8px; }
+/* Adjustable-rate limits: shown only when the rate type is adjustable. */
+.lcalc-arm { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.lcalc-arm[hidden] { display: none; }
+.lcalc-arm .lf-grid { margin-top: 14px; }
+.lcalc-arm-note { font-size: 15px; line-height: 1.5; color: var(--text-2); text-wrap: pretty; }
+.lout-actions { margin-top: 18px; }
+.lout-printnote { display: none; }
 .lcalc-legal { margin: 28px var(--pad) 0; display: flex; align-items: flex-start; gap: 10px; max-width: 92ch; font-size: 15px; line-height: 1.55; color: var(--text-2); text-wrap: pretty; }
 .lcalc-legal .i { flex: none; width: 20px; height: 20px; margin-top: 2px; color: var(--accent); }
 
@@ -294,6 +304,7 @@ html:has(.lnav) { scroll-padding-top: calc(var(--nav-h) + 56px); }
   .lturn-actions { flex-direction: column; align-items: center; gap: 10px; }
   .lturn-actions .btn { width: min(100%, 320px); }
   .lcalc-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
+  .lcalc-tab:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .lcalc-tab { height: auto; min-height: 50px; padding: 8px 12px; gap: 8px; justify-content: center; font-size: 14.5px; line-height: 1.2; white-space: normal; text-align: left; border-radius: 16px; }
   .lcalc-panel { margin: 0 var(--pad); }
   .lcalc-in, .lcalc-out { padding: 20px 16px; }
@@ -362,4 +373,26 @@ html:has(.lnav) { scroll-padding-top: calc(var(--nav-h) + 56px); }
   .lfaq-list { max-width: 1500px; }
   .lfaq-q { font-size: 40px; }
   .lfaq-item p { font-size: 22px; }
+}
+
+/* Print the schedule: only the payment and amortization panel, black on white, every row on paper. */
+@media print {
+  html.is-printing, html.is-printing body { background: #fff !important; color: #000 !important; }
+  html.is-printing body > *:not(main), html.is-printing main > *:not(#calculators),
+  html.is-printing #calculators > *:not(.is-print), html.is-printing .is-print .lout-actions,
+  html.is-printing .is-print .lout-bar, html.is-printing .is-print .lout-key, html.is-printing .is-print .lout-table summary .i { display: none !important; }
+  html.is-printing #calculators { padding: 0 !important; margin: 0 !important; }
+  html.is-printing .is-print { display: block !important; margin: 0 !important; }
+  html.is-printing .is-print, html.is-printing .is-print * { color: #000 !important; background: transparent !important; box-shadow: none !important; border-color: #bbb !important; opacity: 1 !important; transform: none !important; animation: none !important; }
+  html.is-printing .is-print .lcalc-in, html.is-printing .is-print .lcalc-out { position: static; padding: 0 0 12pt; border: 0; }
+  html.is-printing .is-print .lf-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8pt; margin-top: 8pt; }
+  html.is-printing .is-print .lf-box, html.is-printing .is-print .lf select { height: auto; min-height: 24pt; }
+  html.is-printing .is-print .lf-hint, html.is-printing .is-print .lcalc-arm-note, html.is-printing .is-print .select .i { display: none; }
+  html.is-printing .is-print .lout-big { font-size: 26pt; }
+  html.is-printing .is-print .lout-scroll { max-height: none; overflow: visible; border: 0; }
+  html.is-printing .is-print .lout-scroll thead th { position: static; }
+  html.is-printing .is-print .lout-scroll table { font-size: 9pt; }
+  html.is-printing .is-print .lout-scroll th, html.is-printing .is-print .lout-scroll td { padding: 2pt 6pt; }
+  html.is-printing .is-print tr { break-inside: avoid; }
+  html.is-printing .is-print .lout-printnote { display: block; margin-top: 10pt; font-size: 9pt; }
 }

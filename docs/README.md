@@ -115,9 +115,13 @@ pictures, application, questions, inquiry form, Find us, the other companies.
   `.htaccess`; if the address moves to another host, change it there too. Nothing entered in the portal passes
   through or is stored on this site.
 - **Calculators** (`CALC` in `assets/js/lender.js`): mortgage payment (standard fixed-rate amortization, optional
-  tax / insurance / HOA, yearly schedule), refinance break-even (closing costs divided by the monthly saving; none
+  tax / insurance / HOA, yearly schedule), payment and amortization (a loan amount, fixed or adjustable rate, first
+  payment month and year, year-by-year and month-by-month schedules, and "Print the schedule", which prints that
+  panel alone in black on white), refinance break-even (closing costs divided by the monthly saving; none
   when the payment does not fall), rent vs own, and early payoff. They work in the browser only and keep nothing.
-  Every panel says the figures are estimates, not an approval or a rate. APR, debt consolidation, DSCR, rate
+  For an adjustable rate the schedule is the highest path the limits allow (the rate rises by the full step at every
+  change, up to the starting rate plus the lifetime limit, and the payment is worked out again on the balance left);
+  the panel says so, and that it is not a forecast. Every panel says the figures are estimates, not an approval or a rate. APR, debt consolidation, DSCR, rate
   buydown, tax savings and TRID calculators are not built: the brief holds them for compliance review.
 - **Inquiry form**: name, email, phone (optional), message. It posts to `contact.php` with `from` set to this
   page, so the no-JavaScript answer returns here, and is stored and mailed like the main form.
@@ -218,7 +222,7 @@ node dev/checks/card.js       # the group card (43)
 node dev/checks/gallery.js    # the picture band on the four company pages (8)
 node dev/checks/hero.js       # footage waits for the page; fog stays under the copy and the button (34)
 node dev/checks/explore.js    # the hero's Explore menu: company page and social accounts (64)
-node dev/checks/lender.js     # American Direct Lender's page: card, calculators, application, form (42 local)
+node dev/checks/lender.js     # American Direct Lender's page: card, calculators, application, form (48 local)
 node dev/checks/weight.js     # bytes transferred per screen size
 node dev/checks/cardshot.js 1440 900 out   # pictures of the card at steps of the scroll
 ```

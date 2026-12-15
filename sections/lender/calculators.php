@@ -1,19 +1,21 @@
 <?php
 /*
- * Loan calculators (client, Dec 2026): mortgage payment, refinance break-even, rent vs own, early payoff.
+ * Loan calculators (client, Dec 2026): mortgage payment, payment and amortization (fixed or adjustable rate, with a
+ * dated month-by-month schedule and a print view), refinance break-even, rent vs own, early payoff.
  * Everything is worked out in the browser by lender.js; nothing typed here is sent anywhere. The numbers that
  * stand in the fields are examples to start from, not an offer or a quoted rate, and every result is an estimate.
  */
 $calcs = [
     'mortgage' => ['Mortgage payment', 'house-line', 'Estimate the monthly principal and interest, with taxes, insurance and HOA if you add them.'],
+    'amort'    => ['Payment and amortization', 'list', 'Enter a loan amount for the payment and the full schedule, month by month, with a fixed or an adjustable rate.'],
     'refi'     => ['Refinance break-even', 'scales', 'Compare your current payment with a new loan and see how long the closing costs take to pay back.'],
     'rent'     => ['Rent vs own', 'key', 'Compare what renting and owning cost over the years you plan to stay.'],
     'payoff'   => ['Early payoff', 'calendar-blank', 'See what an extra amount each month does to the payoff date and the interest.'],
 ];
-/* One labelled field. $kind: money ($ in front), pct (% behind), years or plain. */
+/* One labelled field. $kind: money ($ in front), pct (% behind), years, months or plain. */
 $field = static function (string $id, string $label, string $value, string $kind = 'money', string $hint = ''): string {
     $pre = $kind === 'money' ? '<span class="lf-fix" aria-hidden="true">$</span>' : '';
-    $post = $kind === 'pct' ? '<span class="lf-fix" aria-hidden="true">%</span>' : ($kind === 'years' ? '<span class="lf-fix" aria-hidden="true">years</span>' : '');
+    $post = $kind === 'pct' ? '<span class="lf-fix" aria-hidden="true">%</span>' : ($kind === 'years' || $kind === 'months' ? '<span class="lf-fix" aria-hidden="true">' . $kind . '</span>' : '');
     return '<div class="lf"><label for="' . e($id) . '">' . e($label) . '</label>'
         . '<div class="lf-box lf-box--' . e($kind) . '">' . $pre
         . '<input id="' . e($id) . '" data-in="' . e($id) . '" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" enterkeyhint="done" value="' . e($value) . '"'
@@ -28,6 +30,20 @@ $terms = static function (string $id, string $label, int $chosen = 30): string {
     }
     return $out . '</select>' . icon('caret-down') . '</div></div>';
 };
+/* A labelled drop-down: $options is value => text. */
+$choice = static function (string $id, string $label, array $options, string $chosen): string {
+    $out = '<div class="lf"><label for="' . e($id) . '">' . e($label) . '</label><div class="select"><select id="' . e($id) . '" data-in="' . e($id) . '">';
+    foreach ($options as $v => $text) {
+        $out .= '<option value="' . e((string) $v) . '"' . ((string) $v === $chosen ? ' selected' : '') . '>' . e($text) . '</option>';
+    }
+    return $out . '</select>' . icon('caret-down') . '</div></div>';
+};
+/* The schedule starts with next month's payment by default. */
+$startAt = new DateTimeImmutable('first day of next month');
+$months = [];
+foreach (range(1, 12) as $mn) {
+    $months[$mn] = date('F', mktime(0, 0, 0, $mn, 1, 2000));
+}
 $row = static fn(string $key, string $label, string $class = ''): string =>
     '<div class="lout-row' . ($class !== '' ? ' ' . $class : '') . '"><dt>' . e($label) . '</dt><dd data-out="' . e($key) . '">&ndash;</dd></div>';
 ?>
@@ -86,6 +102,69 @@ $row = static fn(string $key, string $label, string $class = ''): string =>
         </div>
       </details>
       <p class="lout-note">Principal and interest only unless you add the other costs. Other charges may apply.</p>
+    </div>
+  </div>
+
+  <!-- Payment and amortization -->
+  <div class="lcalc-panel" id="calc-amort" role="tabpanel" aria-labelledby="tab-amort" data-calc="amort" data-reveal>
+    <div class="lcalc-in">
+      <h3 class="lcalc-name"><?= e($calcs['amort'][0]) ?></h3>
+      <p class="lcalc-about"><?= e($calcs['amort'][2]) ?></p>
+      <div class="lf-grid">
+        <?= $field('a-loan', 'Loan amount', '400,000') ?>
+        <?= $field('a-rate', 'Annual interest rate', '6', 'pct', 'The starting rate for an adjustable loan') ?>
+        <?= $terms('a-term', 'Loan term') ?>
+        <?= $choice('a-type', 'Rate type', ['0' => 'Fixed', '1' => 'Adjustable'], '0') ?>
+      </div>
+      <div class="lcalc-arm" data-arm hidden>
+        <p class="lcalc-arm-note">How the rate can change. The schedule shows the highest it can go: the rate rises by the full step at every change, up to the lifetime limit.</p>
+        <div class="lf-grid">
+          <?= $field('a-first', 'First change after', '60', 'months', '60 months is a 5-year ARM') ?>
+          <?= $field('a-every', 'Then changes every', '12', 'months') ?>
+          <?= $field('a-cap', 'Most it can rise at each change', '2', 'pct') ?>
+          <?= $field('a-life', 'Most it can rise over the loan', '5', 'pct', 'Above the starting rate') ?>
+        </div>
+      </div>
+      <div class="lf-grid">
+        <?= $choice('a-month', 'First payment month', $months, (string) (int) $startAt->format('n')) ?>
+        <?= $field('a-year', 'First payment year', $startAt->format('Y'), 'plain') ?>
+      </div>
+    </div>
+    <div class="lcalc-out" role="group" aria-label="Payment and amortization estimate" aria-live="polite">
+      <p class="lout-label" data-out="a-label">Monthly principal and interest</p>
+      <p class="lout-big"><span data-out="a-pay">&ndash;</span><small>per month</small></p>
+      <p class="lout-msg" data-msg hidden></p>
+      <dl class="lout-list">
+        <?= $row('a-max', 'Highest payment', 'is-arm') ?>
+        <?= $row('a-maxrate', 'Highest rate', 'is-arm') ?>
+        <?= $row('a-loan-out', 'Loan amount') ?>
+        <?= $row('a-interest', 'Interest over the term') ?>
+        <?= $row('a-paid', 'Total of the payments') ?>
+        <?= $row('a-end', 'Last payment') ?>
+      </dl>
+      <div class="lout-bar" aria-hidden="true"><span data-bar="a-principal"></span></div>
+      <p class="lout-key" aria-hidden="true"><span><i class="k1"></i>Principal</span><span><i class="k2"></i>Interest</span></p>
+      <details class="lout-table" data-sched="year">
+        <summary><?= icon('plus') ?><span>Year by year</span></summary>
+        <div class="lout-scroll" tabindex="0" role="region" aria-label="Year by year schedule">
+          <table>
+            <thead><tr><th scope="col">Year</th><th scope="col">Principal</th><th scope="col">Interest</th><th scope="col">Balance</th></tr></thead>
+            <tbody data-rows="a-years"></tbody>
+          </table>
+        </div>
+      </details>
+      <details class="lout-table" data-sched="month">
+        <summary><?= icon('plus') ?><span>Month by month</span></summary>
+        <div class="lout-scroll" tabindex="0" role="region" aria-label="Month by month schedule">
+          <table>
+            <thead><tr><th scope="col">Payment</th><th scope="col">Rate</th><th scope="col">Amount</th><th scope="col">Principal</th><th scope="col">Interest</th><th scope="col">Balance</th></tr></thead>
+            <tbody data-rows="a-months"></tbody>
+          </table>
+        </div>
+      </details>
+      <p class="lout-actions"><button class="btn btn-line" type="button" data-print><?= icon('files') ?><span>Print the schedule</span></button></p>
+      <p class="lout-note">Principal and interest only; taxes, insurance and HOA are not included. For an adjustable loan the rate after each change depends on the index and margin in your loan terms; this shows the highest it can go under the limits above, not a forecast.</p>
+      <p class="lout-printnote">American Direct Lender. An estimate for planning only, not a loan approval, a commitment to lend or a guaranteed rate.</p>
     </div>
   </div>
 

@@ -199,6 +199,64 @@
       };
     },
 
+    /* A loan amount paid monthly from a chosen first month. With an adjustable rate the schedule takes the highest path the
+       limits allow: the rate rises by the full step at each change, never past the starting rate plus the lifetime limit, and
+       the payment is worked out again on the balance and the months left. */
+    amort(g) {
+      const loan = g('a-loan'), rate0 = g('a-rate'), years = g('a-term'), arm = g('a-type') === 1;
+      const first = g('a-first'), every = g('a-every'), cap = g('a-cap'), life = g('a-life');
+      const month0 = Math.round(g('a-month')) - 1, year0 = g('a-year');
+      const n = years * 12, bad = [];
+      if (!(loan > 0 && loan <= 1e9)) bad.push('a-loan');
+      if (!rateOk(rate0)) bad.push('a-rate');
+      if (arm) {
+        if (!(Number.isInteger(first) && first >= 1 && first < n)) bad.push('a-first');
+        if (!(Number.isInteger(every) && every >= 1 && every <= n)) bad.push('a-every');
+        if (!(cap >= 0 && cap <= 30)) bad.push('a-cap');
+        if (!(life >= 0 && life <= 30)) bad.push('a-life');
+      }
+      if (!(Number.isInteger(year0) && year0 >= 1900 && year0 <= 2200)) bad.push('a-year');
+      if (bad.length) {
+        const f = bad[0];
+        return { bad, arm, msg: f === 'a-loan' ? 'Enter a loan amount.' : f === 'a-rate' ? 'Enter an interest rate between 0 and 30%.' : f === 'a-first' ? 'Enter the months before the first change, in whole months and shorter than the term.' : f === 'a-every' ? 'Enter how often the rate changes, in whole months.' : f === 'a-year' ? 'Enter the year of the first payment, for example ' + new Date().getFullYear() + '.' : 'Enter a rate limit between 0 and 30%.' };
+      }
+      const label = (m) => new Date(year0, month0 + m - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+      const pct = (v) => whole.format(Math.round(v * 1000) / 1000) + '%';
+      const ceiling = rate0 + (arm ? life : 0);
+      let rate = rate0, balance = loan, pay = payment(loan, rate, n), start = pay, top = pay, topAt = 1, topRate = rate, interestSum = 0, paidSum = 0;
+      const months = [], yearRows = [];
+      let yp = 0, yi = 0, yLabel = year0;
+      for (let m = 1; m <= n; m++) {
+        if (arm && m > first && (m - first - 1) % every === 0) {
+          const next = Math.min(rate + cap, ceiling);
+          if (next !== rate) { rate = next; pay = payment(balance, rate, n - m + 1); }
+        }
+        const before = balance, interest = balance * rate / 1200;
+        const principal = m === n ? balance : Math.min(pay - interest, balance);
+        const amount = principal + interest;
+        balance -= principal; interestSum += interest; paidSum += amount;
+        if (amount > top + 0.005 && m < n) { top = amount; topAt = m; }
+        topRate = Math.max(topRate, rate);
+        months.push([label(m), pct(rate), money(amount), money(principal), money(interest), money(Math.max(0, balance))]);
+        const y = new Date(year0, month0 + m - 1, 1).getFullYear();
+        if (y !== yLabel) { yearRows.push([String(yLabel), money(yp), money(yi), money(before)]); yp = 0; yi = 0; yLabel = y; }
+        yp += principal; yi += interest;
+      }
+      yearRows.push([String(yLabel), money(yp), money(yi), money(0)]);
+      const rises = arm && top > start + 0.5;
+      return {
+        bad, arm, rows: { 'a-years': yearRows, 'a-months': months }, bar: paidSum > 0 ? loan / paidSum : 1,
+        hide: { 'a-max': !arm, 'a-maxrate': !arm },
+        out: {
+          'a-label': arm ? 'Starting principal and interest' : 'Monthly principal and interest',
+          'a-pay': money(start),
+          'a-max': rises ? money(top) + ' from ' + label(topAt) : 'No rise',
+          'a-maxrate': pct(topRate),
+          'a-loan-out': money(loan), 'a-interest': money(interestSum), 'a-paid': money(paidSum), 'a-end': label(n),
+        },
+      };
+    },
+
     refi(g) {
       const current = g('r-current'), balance = g('r-balance'), rate = g('r-rate'), years = g('r-term'), costs = g('r-costs') || 0;
       const bad = [];
@@ -293,15 +351,18 @@
         $$('[data-out]', panel).forEach((el) => { el.textContent = res.out && res.out[el.dataset.out] !== undefined ? res.out[el.dataset.out] : '–'; });
         Object.entries(res.hints || {}).forEach(([id, text]) => { const h = $('[data-hint="' + id + '"]', panel); if (h && text) h.textContent = text; });
         Object.entries(res.hide || {}).forEach(([key, off]) => { const row = $('[data-out="' + key + '"]', panel); if (row) row.closest('.lout-row').hidden = off; });
-        if (res.bad.length) $$('.lout-row.is-extra', panel).forEach((row) => { row.hidden = true; });
+        if (res.bad.length) $$('.lout-row.is-extra, .lout-row.is-arm', panel).forEach((row) => { row.hidden = true; });
+        if (res.arm !== undefined) $$('[data-arm]', panel).forEach((el) => { el.hidden = !res.arm; });
         msg.textContent = res.msg || ''; msg.hidden = !res.msg;
         const bar = $('[data-bar]', panel);
         if (bar) bar.style.width = (clamp(res.bar === undefined ? 0 : res.bar, 0, 1) * 100).toFixed(1) + '%';
-        const body = $('[data-rows]', panel);
-        if (body) {
-          body.textContent = '';
-          (res.rows || []).forEach((cells) => { const tr = document.createElement('tr'); cells.forEach((c) => { const td = document.createElement('td'); td.textContent = c; tr.appendChild(td); }); body.appendChild(tr); });
-        }
+        // rows: one list for the panel's only table, or lists keyed by data-rows when a panel has several.
+        $$('[data-rows]', panel).forEach((body) => {
+          const list = Array.isArray(res.rows) ? res.rows : (res.rows || {})[body.dataset.rows] || [];
+          const frag = document.createDocumentFragment();
+          list.forEach((cells) => { const tr = document.createElement('tr'); cells.forEach((c) => { const td = document.createElement('td'); td.textContent = c; tr.appendChild(td); }); frag.appendChild(tr); });
+          body.replaceChildren(frag);
+        });
       };
       fields.forEach((el) => {
         el.addEventListener('input', work);
@@ -311,6 +372,19 @@
         el.addEventListener('keydown', (e) => { if (e.key === 'Enter') el.blur(); });
       });
       work();
+      // Print: only this panel, with its schedules open; the page goes back as it was afterwards.
+      const print = $('[data-print]', panel);
+      if (print) {
+        print.addEventListener('click', () => {
+          const shut = $$('details', panel).filter((d) => !d.open);
+          shut.forEach((d) => { d.open = true; });
+          document.documentElement.classList.add('is-printing');
+          panel.classList.add('is-print');
+          const done = () => { shut.forEach((d) => { d.open = false; }); document.documentElement.classList.remove('is-printing'); panel.classList.remove('is-print'); window.removeEventListener('afterprint', done); };
+          window.addEventListener('afterprint', done);
+          window.print();
+        });
+      }
     });
 
     // Tabs: one calculator at a time; arrow keys move between them.
