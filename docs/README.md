@@ -208,7 +208,7 @@ BASELINE=<last deployed commit> python3 dev/deploy/push.py . upload
 BASELINE=<last deployed commit> python3 dev/deploy/push.py . verify   # sizes on the server vs the repo
 ```
 
-Last deployed commit: `2776d0a` (round 9: American Direct Lender's own page).
+Last deployed commit: `59a4055` (round 10: the payment and amortization calculator on the lender page).
 
 ## Checks
 
