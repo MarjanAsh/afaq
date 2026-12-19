@@ -74,6 +74,16 @@ const watch = (page, errs) => {
   log(turnApply.startsWith(portal), 'Apply for Loan follows the turning card');
   log(await page.evaluate(() => scrollX === 0 && document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
 
+  // Hero: Loan Calculator goes down to the calculators
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(300);
+  const heroBtns = await page.evaluate(() => Array.from(document.querySelectorAll('.lhero-actions a')).map((a) => a.textContent.replace(/\s+/g, ' ').trim() + '>' + a.getAttribute('href').replace(/^https?:.*/, 'portal')).join(' | '));
+  log(heroBtns === 'Apply for Loan (opens the secure application in a new tab)>portal | Loan programs>#programs | Loan Calculator>#calculators', 'hero buttons: ' + heroBtns);
+  await page.click('[data-hero-calc]');
+  await page.waitForTimeout(1500);
+  const calcTop = await page.evaluate(() => Math.round(document.querySelector('#calculators').getBoundingClientRect().top));
+  log(calcTop > 0 && calcTop < 260, `Loan Calculator in the hero scrolls to the calculators (top ${calcTop})`);
+
   // Calculators
   await page.evaluate(() => document.querySelector('#calculators').scrollIntoView());
   await page.waitForTimeout(400);

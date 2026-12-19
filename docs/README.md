@@ -108,6 +108,7 @@ pictures, application, questions, inquiry form, Find us, the other companies.
   number or a network mark. In the hero it comes forward and settles on its plinth, then the copy and the buttons
   appear (CSS only). Further down the same card turns with the scroll in a pinned stage (`initTurn()`); with
   reduced motion, data-saver, no JavaScript or a window under 561px high both are plain and still.
+- **Hero buttons**: Apply for Loan, Loan programs (to the programs part) and Loan Calculator (white, to the calculators part).
 - **Apply for Loan** goes to `apply_url` (the lender's Floify portal) in a new tab. Change the address in one place
   and every button follows. The header button on this page goes to the Application part.
 - **Application part**: a link to the portal, and "Open the application here", which loads the portal in a frame
@@ -222,7 +223,7 @@ node dev/checks/card.js       # the group card (43)
 node dev/checks/gallery.js    # the picture band on the four company pages (8)
 node dev/checks/hero.js       # footage waits for the page; fog stays under the copy and the button (34)
 node dev/checks/explore.js    # the hero's Explore menu: company page and social accounts (64)
-node dev/checks/lender.js     # American Direct Lender's page: card, calculators, application, form (48 local)
+node dev/checks/lender.js     # American Direct Lender's page: card, calculators, application, form (50 local)
 node dev/checks/weight.js     # bytes transferred per screen size
 node dev/checks/cardshot.js 1440 900 out   # pictures of the card at steps of the scroll
 ```
