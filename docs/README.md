@@ -209,7 +209,7 @@ BASELINE=<last deployed commit> python3 dev/deploy/push.py . upload
 BASELINE=<last deployed commit> python3 dev/deploy/push.py . verify   # sizes on the server vs the repo
 ```
 
-Last deployed commit: `59a4055` (round 10: the payment and amortization calculator on the lender page).
+Last deployed commit: `b1239d7` (round 11: Loan Calculator button in the lender hero).
 
 ## Checks
 
